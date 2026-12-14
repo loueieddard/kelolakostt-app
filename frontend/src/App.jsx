@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { CheckCircle2, AlertCircle, X } from 'lucide-react';
 import { KostProvider, useKost } from './context/KostContext';
 import HeaderBar from './components/HeaderBar';
@@ -8,44 +8,30 @@ import OperationsPage from './pages/OperationsPage';
 import AccountingPage from './pages/AccountingPage';
 import SimulatorPage from './pages/SimulatorPage';
 
-function getInitialViewFromPath() {
-  if (typeof window === 'undefined') return 'landing';
-  return window.location.pathname.startsWith('/app') ? 'app' : 'landing';
-}
+const VALID_TABS = new Set(['dashboard', 'operations', 'accounting', 'simulator']);
 
 function AppShell() {
-  const [view, setView] = useState(getInitialViewFromPath);
+  const [showApp, setShowApp] = useState(false);
   const [activeTab, setActiveTab] = useState('dashboard');
   const { error, toast, clearError, clearToast } = useKost();
 
-  // Sinkronkan tombol Back/Forward browser antara Landing Page (/) & Aplikasi Utama (/app)
-  useEffect(() => {
-    const onPopState = () => {
-      setView(getInitialViewFromPath());
-    };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+  const handleEnterApp = useCallback((targetTab) => {
+    const nextTab =
+      typeof targetTab === 'string' && VALID_TABS.has(targetTab)
+        ? targetTab
+        : 'dashboard';
+    setActiveTab(nextTab);
+    setShowApp(true);
+    window.scrollTo(0, 0);
   }, []);
 
-  const enterMainApp = useCallback((initialTab = 'dashboard') => {
-    setActiveTab(initialTab);
-    setView('app');
-    if (window.location.pathname !== '/app') {
-      window.history.pushState({}, '', '/app');
-    }
-    window.scrollTo({ top: 0, behavior: 'instant' });
+  const handleBackToHome = useCallback(() => {
+    setShowApp(false);
+    window.scrollTo(0, 0);
   }, []);
 
-  const backToLanding = useCallback(() => {
-    setView('landing');
-    if (window.location.pathname !== '/') {
-      window.history.pushState({}, '', '/');
-    }
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  }, []);
-
-  if (view === 'landing') {
-    return <LandingPage onEnterApp={enterMainApp} />;
+  if (!showApp) {
+    return <LandingPage onEnterApp={handleEnterApp} />;
   }
 
   return (
@@ -53,7 +39,7 @@ function AppShell() {
       <HeaderBar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
-        onBackToHome={backToLanding}
+        onBackToHome={handleBackToHome}
       />
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
