@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KOSTNARA — Smart Boarding House &amp; Financial Intelligence System</title>
+  <meta
+    name="description"
+    content="KOSTNARA: Sistem intelijen keuangan kos berbasis akuntansi akrual, pemantauan unit economics per kamar, algoritma KOST-Index, dan simulator keputusan bisnis."
+  />
+
+  <!-- Google Fonts: Plus Jakarta Sans (Editorial Headings), Inter (Body), JetBrains Mono (Tabular Numerics) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- =========================================================
+       1. NAVIGATION BAR (Sticky, Minimalis, Architectural Precision)
+       ========================================================= -->
+  <header class="site-header" id="top">
+    <div class="container header-inner">
+      <div class="brand-group">
+        <a href="#top" class="wordmark" aria-label="KOSTNARA Beranda">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+              <rect x="1.5" y="1.5" width="17" height="17" stroke="currentColor" stroke-width="1.6" />
+              <line x1="7.5" y1="1.5" x2="7.5" y2="18.5" stroke="currentColor" stroke-width="1.4" />
+              <line x1="7.5" y1="10" x2="18.5" y2="10" stroke="currentColor" stroke-width="1.4" />
+              <rect x="11" y="4.5" width="4.5" height="2.8" fill="#0F5132" />
+            </svg>
+          </span>
+          <span class="wordmark-text">KOSTNARA</span>
+        </a>
+        <span class="version-badge mono">v1.0 — Accrual &amp; Simulation Engine</span>
+      </div>
+
+      <nav class="main-nav" aria-label="Navigasi Utama">
+        <a href="#masalah" class="nav-link">Masalah Akuntansi Kos</a>
+        <a href="#mesin-akrual" class="nav-link">Mesin Akrual</a>
+        <a href="#simulator" class="nav-link">Simulator What-If</a>
+        <a href="#kost-index" class="nav-link">Formula KOST-Index</a>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="btn btn-primary btn-sm" data-open-demo>
+          Buka Demo Aplikasi <span class="arrow" aria-hidden="true">→</span>
+        </button>
+        <button
+          type="button"
+          class="mobile-menu-btn"
+          id="mobileMenuBtn"
+          aria-expanded="false"
+          aria-controls="mobileNav"
+          aria-label="Buka menu navigasi"
+        >
+          <span></span>
+          <span></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Navigation Drawer -->
+    <div class="mobile-nav" id="mobileNav" hidden>
+      <div class="container mobile-nav-inner">
+        <a href="#masalah" class="mobile-nav-link">Masalah Akuntansi Kos</a>
+        <a href="#mesin-akrual" class="mobile-nav-link">Mesin Akrual</a>
+        <a href="#simulator" class="mobile-nav-link">Simulator What-If</a>
+        <a href="#kost-index" class="mobile-nav-link">Formula KOST-Index</a>
+        <button type="button" class="btn btn-primary btn-full" data-open-demo>
+          Buka Demo Aplikasi →
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- =========================================================
+         2. HERO SECTION (Split Layout: Sharp Copy + Live Interactive UI)
+         ========================================================= -->
+    <section class="hero-section">
+      <div class="container hero-grid">
+        <!-- Left Column: Sharp Editorial Copy -->
+        <div class="hero-copy">
+          <div class="eyebrow mono">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            SISTEM INTELIJEN KEUANGAN &amp; SIMULASI BISNIS KOS
+          </div>
+
+          <h1 class="hero-title">
+            Sewa tahunan dibayar di muka bukan laba hari ini. Berhenti mengelola kos pakai tebakan kas.
+          </h1>
+
+          <p class="hero-subtitle">
+            KOSTNARA memisahkan uang deposit dan pendapatan tangguhan secara otomatis, melacak kebocoran biaya perbaikan per kamar, serta mensimulasikan titik impas sebelum Anda menaikkan tarif atau merenovasi kamar.
+          </p>
+
+          <div class="hero-cta-group">
+            <a href="#simulator" class="btn btn-primary" id="heroRunProtoBtn">
+              Jalankan Prototipe Interaktif <span class="arrow" aria-hidden="true">→</span>
+            </a>
+            <a href="#mesin-akrual" class="btn btn-secondary">
+              Lihat Arsitektur Akrual
+            </a>
+          </div>
+
+          <div class="proof-strip mono" aria-label="Spesifikasi Teknis Utama">
+            <span class="proof-item">CoA 14 Akun Standar</span>
+            <span class="proof-sep" aria-hidden="true">•</span>
+            <span class="proof-item">Amortisasi Akrual Otomatis</span>
+            <span class="proof-sep" aria-hidden="true">•</span>
+            <span class="proof-item">Simulasi Capital Budgeting</span>
+          </div>
+        </div>
+
+        <!-- Right Column: Live Interactive Financial Terminal Mockup -->
+        <div class="hero-preview" aria-label="Pratinjau Langsung Neraca dan KOST-Index">
+          <div class="ledger-card">
+            <!-- Terminal Header Bar -->
+            <div class="ledger-topbar">
+              <div class="ledger-topbar-left">
+                <span class="status-pill status-emerald mono">
+                  <span class="pulse-dot" aria-hidden="true"></span>
+                  NERACA SEIMBANG: SELISIH Rp 0
+                </span>
+              </div>
+              <div class="scenario-switch" role="tablist" aria-label="Skenario Akuntansi Neraca">
+                <button
+                  type="button"
+                  class="scenario-btn is-active mono"
+                  role="tab"
+                  aria-selected="true"
+                  data-hero-scenario="baseline"
+                >
+                  Aktual
+                </button>
+                <button
+                  type="button"
+                  class="scenario-btn mono"
+                  role="tab"
+                  aria-selected="false"
+                  data-hero-scenario="prepaid"
+                >
+                  +Sewa 12 Bln
+                </button>
+                <button
+                  type="button"
+                  class="scenario-btn mono"
+                  role="tab"
+                  aria-selected="false"
+                  data-hero-scenario="closing"
+                >
+                  Tutup Buku
+                </button>
+              </div>
+            </div>
+
+            <!-- Real-time Accounting Equation Strip -->
+            <div class="balance-equation-panel">
+              <div class="panel-meta-row">
+                <span class="micro-label mono">PERSAMAAN NERACA REAL-TIME</span>
+                <span class="micro-note mono" id="heroScenarioCaption">Periode Berjalan • 10 Unit Kos</span>
+              </div>
+
+              <div class="equation-grid">
+                <div class="eq-cell">
+                  <span class="eq-label">Total Aset</span>
+                  <span class="eq-value mono" id="heroAssets">Rp 428.500.000</span>
+                  <span class="eq-sub mono" id="heroAssetsSub">101 Kas: Rp 31.200.000</span>
+                </div>
+                <div class="eq-operator mono" aria-hidden="true">=</div>
+                <div class="eq-cell">
+                  <span class="eq-label">Liabilitas</span>
+                  <span class="eq-value mono" id="heroLiabilities">Rp 24.400.000</span>
+                  <span class="eq-sub mono" id="heroLiabSub">201+202: Deposit &amp; Tangguhan</span>
+                </div>
+                <div class="eq-operator mono" aria-hidden="true">+</div>
+                <div class="eq-cell">
+                  <span class="eq-label">Ekuitas Bersih</span>
+                  <span class="eq-value mono" id="heroEquity">Rp 404.100.000</span>
+                  <span class="eq-sub mono" id="heroEquitySub">301 Modal + Laba Diakui</span>
+                </div>
+              </div>
+
+              <div class="ledger-delta-strip mono" id="heroJournalNote">
+                <span class="delta-tag">AUDIT</span>
+                <span>∑ Aset − (∑ Liabilitas + Ekuitas) = <strong>Rp 0</strong> • Akrual Terkunci</span>
+              </div>
+            </div>
+
+            <!-- Divider -->
+            <div class="ledger-divider"></div>
+
+            <!-- KOST-Index Live Score Breakdown -->
+            <div class="kost-index-panel">
+              <div class="ki-header">
+                <div>
+                  <span class="micro-label mono">SKOR KESEHATAN BISNIS</span>
+                  <h2 class="ki-title">KOST-Index Composite</h2>
+                </div>
+                <div class="ki-score-box">
+                  <span class="ki-score mono" id="heroKostScore">82</span>
+                  <span class="ki-max mono">/ 100</span>
+                </div>
+              </div>
+
+              <div class="ki-bars">
+                <!-- Bar 1: Okupansi 30% -->
+                <div class="ki-bar-item">
+                  <div class="ki-bar-meta">
+                    <span class="ki-bar-name">Okupansi Kamar <span class="ki-weight mono">(30%)</span></span>
+                    <span class="ki-bar-val mono" id="heroValOcc">80 / 100 • +24.0</span>
+                  </div>
+                  <div class="ki-track">
+                    <div class="ki-fill ki-fill-emerald" id="heroBarOcc" style="width: 80%"></div>
+                  </div>
+                </div>
+
+                <!-- Bar 2: Ketepatan Bayar 25% -->
+                <div class="ki-bar-item">
+                  <div class="ki-bar-meta">
+                    <span class="ki-bar-name">Ketepatan Bayar <span class="ki-weight mono">(25%)</span></span>
+                    <span class="ki-bar-val mono" id="heroValPay">100 / 100 • +25.0</span>
+                  </div>
+                  <div class="ki-track">
+                    <div class="ki-fill ki-fill-emerald" id="heroBarPay" style="width: 100%"></div>
+                  </div>
+                </div>
+
+                <!-- Bar 3: Efisiensi Operasional 25% -->
+                <div class="ki-bar-item">
+                  <div class="ki-bar-meta">
+                    <span class="ki-bar-name">Efisiensi Operasional <span class="ki-weight mono">(25%)</span></span>
+                    <span class="ki-bar-val mono" id="heroValEff">76 / 100 • +19.0</span>
+                  </div>
+                  <div class="ki-track">
+                    <div class="ki-fill ki-fill-emerald" id="heroBarEff" style="width: 76%"></div>
+                  </div>
+                </div>
+
+                <!-- Bar 4: Rasio Maintenance 20% -->
+                <div class="ki-bar-item">
+                  <div class="ki-bar-meta">
+                    <span class="ki-bar-name">Rasio Maintenance <span class="ki-weight mono">(20%)</span></span>
+                    <span class="ki-bar-val mono ki-val-warn" id="heroValMaint">70 / 100 • +14.0</span>
+                  </div>
+                  <div class="ki-track">
+                    <div class="ki-fill ki-fill-amber" id="heroBarMaint" style="width: 70%"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ki-footnote">
+                <span class="mono">Status: <strong class="text-emerald" id="heroStatusLabel">SEHAT TERKENDALI</strong></span>
+                <span class="mono text-amber" id="heroAlertSnippet">Pantau Unit K-04 (Servis AC 60%)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         3. SECTION MASALAH NYATA ("3 Jebakan Finansial Pemilik Kos")
+         ========================================================= -->
+    <section class="section-block section-bordered" id="masalah">
+      <div class="container">
+        <div class="section-header-row">
+          <div class="section-header-left">
+            <span class="section-kicker mono">01 / DIAGNOSIS MASALAH AKUNTANSI KOS</span>
+            <h2 class="section-title">3 Jebakan Finansial Pemilik Kos</h2>
+          </div>
+          <p class="section-lead">
+            Catatan kas masuk-keluar sederhana menyembunyikan kewajiban sewa di muka dan biaya perbaikan per kamar. Berikut perbandingan langsung antara pencatatan kas konvensional dan mesin akrual KOSTNARA.
+          </p>
+        </div>
+
+        <!-- Editorial Ledger Comparison Table -->
+        <div class="comparison-table" role="region" aria-label="Perbandingan Cara Lama vs Mesin KOSTNARA">
+          <div class="comparison-head">
+            <div class="comp-col-title mono">JEBAKAN FINANSIAL</div>
+            <div class="comp-col-old mono">CARA LAMA (DISTORSI KAS)</div>
+            <div class="comp-col-new mono">MESIN KOSTNARA (AKRUAL &amp; PRESISI)</div>
+          </div>
+
+          <!-- Row 1 -->
+          <article class="comparison-row">
+            <div class="comp-cell comp-cell-title">
+              <span class="row-index mono">01</span>
+              <div>
+                <h3>Ilusi Kas Sewa Tahunan &amp; Deposit</h3>
+                <span class="row-tag mono">Cash vs. Accrual Bias</span>
+              </div>
+            </div>
+            <div class="comp-cell comp-cell-old">
+              <span class="mobile-col-label mono">CARA LAMA</span>
+              <p>
+                Pemilik menganggap uang deposit <span class="mono inline-num">Rp 700.000</span> dan pembayaran sewa <span class="mono inline-num">12 bulan</span> sebagai laba bulan ini. Laporan melonjak semu di bulan pertama, lalu arus kas terasa defisit pada bulan-bulan berikutnya.
+              </p>
+            </div>
+            <div class="comp-cell comp-cell-new">
+              <span class="mobile-col-label mono">MESIN KOSTNARA</span>
+              <p>
+                Mengunci dana tersebut otomatis ke akun <code class="coa-pill">201 Utang Deposit</code> dan <code class="coa-pill">202 Pendapatan Diterima di Muka</code>, lalu mengamortisasi hak pendapatan tepat 1 bulan pada setiap eksekusi tutup buku bulanan.
+              </p>
+            </div>
+          </article>
+
+          <!-- Row 2 -->
+          <article class="comparison-row">
+            <div class="comp-cell comp-cell-title">
+              <span class="row-index mono">02</span>
+              <div>
+                <h3>Kamar "Vampir" Biaya Perbaikan</h3>
+                <span class="row-tag mono">Room-Level Unit Economics</span>
+              </div>
+            </div>
+            <div class="comp-cell comp-cell-old">
+              <span class="mobile-col-label mono">CARA LAMA</span>
+              <p>
+                Total laba seluruh kos terlihat aman dalam buku kas gabungan, padahal 1 kamar spesifik menyedot hingga <span class="mono inline-num text-amber">60%</span> dari tarif sewanya sendiri akibat servis AC berulang dan perbaikan kebocoran pipa.
+              </p>
+            </div>
+            <div class="comp-cell comp-cell-new">
+              <span class="mobile-col-label mono">MESIN KOSTNARA</span>
+              <p>
+                Setiap pengeluaran <code class="coa-pill">502 Beban Maintenance</code> diikat ke <code class="coa-pill">Room_ID</code> untuk menghitung <em>Room-Level Unit Economics</em> per nomor kamar dan memicu peringatan otomatis bila rasio perbaikan melewati <span class="mono inline-num">30%</span>.
+              </p>
+            </div>
+          </article>
+
+          <!-- Row 3 -->
+          <article class="comparison-row">
+            <div class="comp-cell comp-cell-title">
+              <span class="row-index mono">03</span>
+              <div>
+                <h3>Renovasi &amp; Kenaikan Tarif Tanpa Hitungan</h3>
+                <span class="row-tag mono">Capital Budgeting &amp; BEP</span>
+              </div>
+            </div>
+            <div class="comp-cell comp-cell-old">
+              <span class="mobile-col-label mono">CARA LAMA</span>
+              <p>
+                Mengubah kamar standar ke VIP/AC atau menaikkan tarif sewa hanya berdasarkan insting kompetitor, tanpa tahu berapa bulan modal kembali dan berapa kamar kosong yang masih bisa ditanggung operasional.
+              </p>
+            </div>
+            <div class="comp-cell comp-cell-new">
+              <span class="mobile-col-label mono">MESIN KOSTNARA</span>
+              <p>
+                Menghitung <em>Payback Period</em>, proyeksi ROI tahunan, serta batas toleransi penurunan okupansi (<em>Break-Even Occupancy</em>) secara instan di sandbox sebelum rupiah pertama dibelanjakan.
+              </p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         4. SECTION FITUR INTI (Asymmetric Editorial Bento Grid — 4 Modul PRD)
+         ========================================================= -->
+    <section class="section-block section-bordered" id="mesin-akrual">
+      <div class="container">
+        <div class="section-header-row">
+          <div class="section-header-left">
+            <span class="section-kicker mono">02 / ARSITEKTUR 4 MODUL TERINTEGRASI</span>
+            <h2 class="section-title">Dari Jurnal Berpasangan hingga Lab Simulasi Keputusan</h2>
+          </div>
+          <p class="section-lead">
+            Empat modul inti dalam PRD KOSTNARA yang mengunci validitas persamaan akuntansi <span class="mono">Aset = Liabilitas + Ekuitas</span> sekaligus mengubah data operasional menjadi keputusan tarif dan investasi.
+          </p>
+        </div>
+
+        <!-- Asymmetric 12-Column Editorial Bento Grid -->
+        <div class="bento-grid">
+          <!-- ===================================================
+               KARTU BESAR 1 (7 cols): Mesin Jurnal Akrual & Tutup Buku Otomatis
+               =================================================== -->
+          <article class="bento-card bento-span-7">
+            <div class="card-top">
+              <div>
+                <span class="module-tag mono">MODUL 03 • RULE-BASED ACCOUNTING ENGINE</span>
+                <h3 class="card-title">Mesin Jurnal Akrual &amp; Tutup Buku Otomatis</h3>
+              </div>
+              <button type="button" class="text-action mono" data-open-demo>
+                14 Akun CoA →
+              </button>
+            </div>
+            <p class="card-desc">
+              Setiap transaksi check-in, penerimaan sewa tahunan, rekonsiliasi deposit saat check-out, hingga amortisasi tutup buku menghasilkan ayat jurnal berpasangan secara otomatis.
+            </p>
+
+            <!-- Interactive Journal Trigger Tabs -->
+            <div class="journal-tabs" role="tablist" aria-label="Contoh Jurnal Otomatis">
+              <button type="button" class="jtab is-active mono" role="tab" aria-selected="true" data-journal="prepaid">
+                1. Sewa 12 Bln + Deposit
+              </button>
+              <button type="button" class="jtab mono" role="tab" aria-selected="false" data-journal="closing">
+                2. Tutup Buku &amp; Amortisasi
+              </button>
+              <button type="button" class="jtab mono" role="tab" aria-selected="false" data-journal="checkout">
+                3. Deposit Reconciliation
+              </button>
+            </div>
+
+            <!-- Live Journal Entry Preview Table -->
+            <div class="journal-box">
+              <div class="journal-meta mono">
+                <span id="journalRef">REF #JRN-2026-081 • Kamar K-02 (Termin 12 Bulan)</span>
+                <span class="text-emerald">AUTO-POSTED</span>
+              </div>
+              <div class="table-scroll">
+                <table class="journal-table">
+                  <thead>
+                    <tr>
+                      <th>Kode &amp; Nama Akun (CoA)</th>
+                      <th class="num-col">Debit (Rp)</th>
+                      <th class="num-col">Kredit (Rp)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="journalTableBody">
+                    <!-- Populated via JS / Default semantic rows -->
+                    <tr>
+                      <td>
+                        <span class="coa-code mono">101</span> Kas
+                      </td>
+                      <td class="num-col mono">10.300.000</td>
+                      <td class="num-col mono muted">—</td>
+                    </tr>
+                    <tr class="credit-row">
+                      <td>
+                        <span class="coa-code mono">202</span> Pendapatan Sewa Diterima di Muka
+                      </td>
+                      <td class="num-col mono muted">—</td>
+                      <td class="num-col mono">9.600.000</td>
+                    </tr>
+                    <tr class="credit-row">
+                      <td>
+                        <span class="coa-code mono">201</span> Utang Deposit Penghuni
+                      </td>
+                      <td class="num-col mono muted">—</td>
+                      <td class="num-col mono">700.000</td>
+                    </tr>
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td class="mono">TOTAL PENJURNALAN (∑ DEBIT = ∑ KREDIT)</td>
+                      <td class="num-col mono" id="journalTotalDebit">10.300.000</td>
+                      <td class="num-col mono" id="journalTotalCredit">10.300.000</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+              <div class="journal-note" id="journalExplanation">
+                <strong>Catatan Rekonsiliasi:</strong> Sewa Rp 9.600.000 ditangguhkan di Liabilitas (<span class="mono">202</span>) dan baru diakui Rp 800.000/bulan ke <span class="mono">401 Pendapatan Sewa</span> saat Tutup Buku.
+              </div>
+            </div>
+          </article>
+
+          <!-- ===================================================
+               KARTU 2 (5 cols): Algoritma KOST-Index & Owner Decision Center
+               =================================================== -->
+          <article class="bento-card bento-span-5" id="kost-index">
+            <div class="card-top">
+              <div>
+                <span class="module-tag mono">MODUL 01 • COMPOSITE SCORING</span>
+                <h3 class="card-title">Algoritma <span class="mono">KOST-Index</span> &amp; Owner Decision Center</h3>
+              </div>
+            </div>
+            <p class="card-desc">
+              Skor kesehatan kos skala <span class="mono">0–100</span> dengan bobot deterministik yang transparan untuk diaudit, dilengkapi kartu rekomendasi aksi berbasis ambang batas.
+            </p>
+
+            <!-- Formula Block -->
+            <div class="formula-box mono">
+              <span class="formula-label">RUMUS KOMPOSIT KOST-INDEX</span>
+              <code>KI = 0.30(S_okupansi) + 0.25(S_bayar) + 0.25(S_efisiensi) + 0.20(S_maintenance)</code>
+            </div>
+
+            <!-- 4 Weighted Components -->
+            <div class="weight-grid">
+              <div class="weight-item">
+                <span class="weight-pct mono">30%</span>
+                <div>
+                  <strong>Okupansi</strong>
+                  <span class="weight-sub mono">Kamar Terisi / Total</span>
+                </div>
+              </div>
+              <div class="weight-item">
+                <span class="weight-pct mono">25%</span>
+                <div>
+                  <strong>Ketepatan Bayar</strong>
+                  <span class="weight-sub mono">Lunas Tepat Waktu</span>
+                </div>
+              </div>
+              <div class="weight-item">
+                <span class="weight-pct mono">25%</span>
+                <div>
+                  <strong>Efisiensi Ops</strong>
+                  <span class="weight-sub mono">100 − (Beban / Rev)</span>
+                </div>
+              </div>
+              <div class="weight-item">
+                <span class="weight-pct mono">20%</span>
+                <div>
+                  <strong>Maintenance</strong>
+                  <span class="weight-sub mono">100 − (Maint/Rev×200)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Owner Decision Center Alerts -->
+            <div class="decision-stack">
+              <div class="decision-card decision-amber">
+                <div class="decision-head mono">
+                  <span>PERINGATAN UNIT K-04</span>
+                  <span>RASIO 60% &gt; 30%</span>
+                </div>
+                <p>
+                  Beban perbaikan <span class="mono">Rp 480.000</span> dari tarif <span class="mono">Rp 800.000</span>. Evaluasi unit AC sebelum laba kamar tergerus bulan depan.
+                </p>
+              </div>
+              <div class="decision-card decision-emerald">
+                <div class="decision-head mono">
+                  <span>REKOMENDASI TARIF</span>
+                  <span>MARGIN AMAN</span>
+                </div>
+                <p>
+                  Okupansi stabil <span class="mono">80%</span>. Kenaikan tarif <span class="mono">+Rp 50.000</span> menaikkan laba bersih <span class="mono">+Rp 400.000/bln</span> tanpa melewati BEP.
+                </p>
+              </div>
+            </div>
+          </article>
+
+          <!-- ===================================================
+               KARTU 3 (12 cols, Asymmetric 7:5 Internal Split):
+               Peta Okupansi 10 Kamar & Fair Bill Calculator
+               =================================================== -->
+          <article class="bento-card bento-span-12">
+            <div class="card-top">
+              <div>
+                <span class="module-tag mono">MODUL 02 • ROOM UNIT ECONOMICS &amp; UTILITY SPLIT</span>
+                <h3 class="card-title">Peta Okupansi 10 Kamar &amp; Fair Bill Calculator</h3>
+              </div>
+              <div class="legend-strip mono" aria-label="Legenda Status Kamar">
+                <span class="legend-item"><i class="dot dot-emerald"></i>Terisi (<span id="countOccupied">7</span>)</span>
+                <span class="legend-item"><i class="dot dot-amber"></i>Jatuh Tempo (<span id="countDue">1</span>)</span>
+                <span class="legend-item"><i class="dot dot-empty"></i>Kosong (<span id="countVacant">2</span>)</span>
+              </div>
+            </div>
+
+            <div class="ops-split">
+              <!-- Left: Interactive 10-Room Grid -->
+              <div class="rooms-panel">
+                <div class="panel-subhead">
+                  <span>Klik nomor kamar untuk inspeksi <em>Room Unit Economics</em></span>
+                  <span class="mono" id="activeRoomSummary">8 Penghuni Aktif / 10 Unit</span>
+                </div>
+
+                <div class="room-grid" id="roomGrid" role="listbox" aria-label="Peta 10 Kamar Kos">
+                  <!-- Generated cleanly by JS from realistic 10-room dataset -->
+                </div>
+
+                <!-- Selected Room Inspector Strip -->
+                <div class="room-inspector" id="roomInspector">
+                  <div class="inspector-main">
+                    <span class="mono inspector-id" id="inspRoomId">K-04</span>
+                    <div>
+                      <strong id="inspRoomTitle">Standar • Terisi (Budi Santoso)</strong>
+                      <span class="inspector-sub" id="inspRoomNote">Peringatan: Servis AC + kebocoran pipa menyedot 60% tarif bulan ini.</span>
+                    </div>
+                  </div>
+                  <div class="inspector-metrics mono">
+                    <div>
+                      <span class="insp-label">Tarif/Bln</span>
+                      <strong id="inspRoomRate">Rp 800.000</strong>
+                    </div>
+                    <div>
+                      <span class="insp-label">Beban 502</span>
+                      <strong id="inspRoomMaint" class="text-amber">Rp 480.000</strong>
+                    </div>
+                    <div>
+                      <span class="insp-label">Net Unit</span>
+                      <strong id="inspRoomNet">Rp 320.000</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right: Fair Bill Calculator -->
+              <div class="fairbill-panel">
+                <div class="fairbill-head">
+                  <span class="micro-label mono">FAIR BILL CALCULATOR (AKUN 501)</span>
+                  <h4>Pembagi Utilitas Bersama Adil</h4>
+                  <p>Tagihan listrik, air, dan internet dibagi proporsional hanya ke kamar berpenghuni aktif.</p>
+                </div>
+
+                <div class="bill-rows">
+                  <label class="bill-input-row">
+                    <span>Listrik Area &amp; Token Bersama</span>
+                    <div class="bill-input-wrap mono">
+                      <span>Rp</span>
+                      <input type="number" id="billElectric" value="1120000" min="0" step="50000" aria-label="Tagihan Listrik Bersama" />
+                    </div>
+                  </label>
+                  <label class="bill-input-row">
+                    <span>Air PDAM / Pompa</span>
+                    <div class="bill-input-wrap mono">
+                      <span>Rp</span>
+                      <input type="number" id="billWater" value="320000" min="0" step="20000" aria-label="Tagihan Air Bersama" />
+                    </div>
+                  </label>
+                  <label class="bill-input-row">
+                    <span>Internet Fiber 100 Mbps</span>
+                    <div class="bill-input-wrap mono">
+                      <span>Rp</span>
+                      <input type="number" id="billInternet" value="400000" min="0" step="25000" aria-label="Tagihan Internet Bersama" />
+                    </div>
+                  </label>
+                </div>
+
+                <div class="bill-result">
+                  <div class="bill-res-row mono">
+                    <span>Total Utilitas Bersama</span>
+                    <strong id="billTotal">Rp 1.840.000</strong>
+                  </div>
+                  <div class="bill-res-row mono">
+                    <span>Dibagi Penghuni Aktif</span>
+                    <strong id="billDivisor">8 Kamar Aktif</strong>
+                  </div>
+                  <div class="bill-res-highlight">
+                    <span>Iuran Adil per Penghuni</span>
+                    <strong class="mono text-emerald" id="billPerTenant">Rp 230.000 / bln</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- ===================================================
+               KARTU LEBAR 4 (12 cols, Interaktif Vanilla JS):
+               Mini-Simulator "Anti-Boncos" Langsung di Landing Page
+               =================================================== -->
+          <article class="bento-card bento-span-12 simulator-card" id="simulator">
+            <div class="card-top simulator-top">
+              <div>
+                <span class="module-tag mono">MODUL 04 • INTERACTIVE SANDBOX (LIVE VANILLA JS)</span>
+                <h3 class="card-title">Mini-Simulator "Anti-Boncos" — Uji Tarif &amp; Titik Impas</h3>
+              </div>
+              <div class="sim-presets" aria-label="Skenario Cepat Simulator">
+                <button type="button" class="preset-btn mono" data-preset-rate="650000" data-preset-occ="2">
+                  Krisis Libur (2 Kmr)
+                </button>
+                <button type="button" class="preset-btn mono is-active" data-preset-rate="850000" data-preset-occ="8">
+                  Baseline (8 Kmr)
+                </button>
+                <button type="button" class="preset-btn mono" data-preset-rate="1150000" data-preset-occ="9">
+                  Upgrade VIP (9 Kmr)
+                </button>
+              </div>
+            </div>
+
+            <div class="sim-layout">
+              <!-- Left Controls: 2 Interactive Sliders + Locked Fixed Cost -->
+              <div class="sim-controls">
+                <!-- Slider 1: Tarif Sewa Bulanan -->
+                <div class="slider-group">
+                  <div class="slider-label-row">
+                    <label for="rateSlider" class="slider-label">Simulasi Tarif Sewa Bulanan</label>
+                    <output for="rateSlider" class="slider-value mono" id="rateOutput">Rp 850.000</output>
+                  </div>
+                  <input
+                    type="range"
+                    id="rateSlider"
+                    class="range-input"
+                    min="600000"
+                    max="1200000"
+                    step="25000"
+                    value="850000"
+                  />
+                  <div class="slider-bounds mono">
+                    <span>Rp 600.000</span>
+                    <span>Rp 900.000</span>
+                    <span>Rp 1.200.000</span>
+                  </div>
+                </div>
+
+                <!-- Slider 2: Jumlah Kamar Terisi -->
+                <div class="slider-group">
+                  <div class="slider-label-row">
+                    <label for="occSlider" class="slider-label">Jumlah Kamar Terisi</label>
+                    <output for="occSlider" class="slider-value mono" id="occOutput">8 / 10 Kamar (80%)</output>
+                  </div>
+                  <input
+                    type="range"
+                    id="occSlider"
+                    class="range-input"
+                    min="1"
+                    max="10"
+                    step="1"
+                    value="8"
+                  />
+                  <div class="slider-bounds mono">
+                    <span>1 Kamar</span>
+                    <span>5 Kamar</span>
+                    <span>10 Kamar</span>
+                  </div>
+                </div>
+
+                <!-- Locked Fixed Cost Specification -->
+                <div class="fixed-cost-box">
+                  <div class="fixed-cost-row">
+                    <div>
+                      <span class="micro-label mono">ASUMSI BIAYA TETAP OPERASIONAL (TERKUNCI)</span>
+                      <p class="fixed-cost-desc">Listrik umum, kebersihan, internet, dan penyusutan dasar bulanan.</p>
+                    </div>
+                    <span class="fixed-cost-val mono">Rp 1.800.000/bln</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right Real-Time Readout Panel -->
+              <div class="sim-output-panel">
+                <div class="sim-status-bar">
+                  <div>
+                    <span class="micro-label mono">HASIL PROYEKSI BULANAN REAL-TIME</span>
+                    <div class="sim-equation-inline mono" id="simFormulaReadout">
+                      8 kamar × Rp 850.000 − Rp 1.800.000
+                    </div>
+                  </div>
+                  <span class="status-badge-lg status-profit mono" id="simStatusBadge">
+                    UNTUNG
+                  </span>
+                </div>
+
+                <!-- 3 Primary Output Metrics -->
+                <div class="sim-metrics-grid">
+                  <div class="sim-metric">
+                    <span class="sim-metric-label">Estimasi Pendapatan</span>
+                    <strong class="sim-metric-val mono" id="simRevenue">Rp 6.800.000</strong>
+                    <span class="sim-metric-sub mono" id="simRevSub">Akun 401 Terakui</span>
+                  </div>
+
+                  <div class="sim-metric sim-metric-highlight">
+                    <span class="sim-metric-label">Laba Operasional Bersih</span>
+                    <strong class="sim-metric-val mono text-emerald" id="simNetProfit">+Rp 5.000.000</strong>
+                    <span class="sim-metric-sub mono" id="simMarginSub">Margin Operasi: 73.5%</span>
+                  </div>
+
+                  <div class="sim-metric">
+                    <span class="sim-metric-label">Titik Impas Minimum (BEP)</span>
+                    <strong class="sim-metric-val mono" id="simBepRooms">3 Kamar</strong>
+                    <span class="sim-metric-sub mono" id="simBepDetail">Exact 2.12 kmr • 30% okupansi</span>
+                  </div>
+                </div>
+
+                <!-- Visual 10-Unit Break-Even Occupancy Meter -->
+                <div class="bep-visualizer">
+                  <div class="bep-vis-header mono">
+                    <span>VISUALISASI AMBANG BATAS IMPAS (10 KAMAR)</span>
+                    <span id="simSafetyText" class="text-emerald">Margin Aman: +5 kamar di atas BEP</span>
+                  </div>
+                  <div class="bep-cells" id="bepCells" aria-hidden="true">
+                    <!-- 10 architectural unit cells updated via JS -->
+                  </div>
+                  <div class="bep-legend mono">
+                    <span><i class="bep-swatch swatch-bep"></i>Zona Penutup Biaya Tetap (BEP)</span>
+                    <span><i class="bep-swatch swatch-profit"></i>Zona Laba Bersih</span>
+                    <span><i class="bep-swatch swatch-deficit"></i>Kekurangan ke BEP</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================
+       5. FOOTER AKADEMIK & TEKNIS
+       ========================================================= -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand-col">
+        <div class="footer-wordmark-row">
+          <span class="wordmark-text">KOSTNARA</span>
+          <span class="version-badge mono">Smart Boarding House &amp; Financial Intelligence System</span>
+        </div>
+        <p class="footer-tagline">"Kelola Kos, Kendalikan Biaya, Optimalkan Keuntungan."</p>
+        <p class="footer-academic">
+          Dikembangkan sebagai Karya Perangkat Lunak Orisinal — Pemodelan Keuangan dan Simulasi Bisnis (2026/2027). Arsitektur Akuntansi Akrual &amp; Algoritma KOST-Index.
+        </p>
+        <div class="footer-meta mono">
+          <span>CoA 14 Akun Standar</span>
+          <span>•</span>
+          <span>Double-Entry Accrual Ledger</span>
+          <span>•</span>
+          <span>HKI Program Komputer Ready</span>
+        </div>
+      </div>
+
+      <div class="footer-action-col">
+        <button type="button" class="btn btn-primary" data-open-demo>
+          Buka Aplikasi Utama <span class="arrow" aria-hidden="true">→</span>
+        </button>
+        <a href="#top" class="footer-top-link mono">Kembali ke atas ↑</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- =========================================================
+       INTERACTIVE DEMO & COA 14 AKUN MODAL (Zero Broken Links)
+       ========================================================= -->
+  <div class="modal-backdrop" id="demoModal" hidden aria-hidden="true">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="demoModalTitle">
+      <div class="modal-header">
+        <div>
+          <span class="micro-label mono">KOSTNARA SANDBOX • AUDIT &amp; CHART OF ACCOUNTS</span>
+          <h2 id="demoModalTitle" class="modal-title">Pratinjau Aplikasi Utama &amp; Referensi 14 Akun CoA</h2>
+        </div>
+        <button type="button" class="modal-close mono" id="closeDemoModal" aria-label="Tutup jendela demo">
+          ESC ✕
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Quick Sandbox Action Strip -->
+        <div class="modal-sandbox-bar">
+          <div class="modal-balance-pill mono">
+            <span class="pulse-dot"></span>
+            <span id="modalBalanceStatus">NERACA SEIMBANG • Aset Rp 428.500.000 = Liabilitas Rp 24.400.000 + Ekuitas Rp 404.100.000</span>
+          </div>
+          <div class="modal-actions-inline">
+            <button type="button" class="btn btn-secondary btn-sm" id="modalRunClosingBtn">
+              Eksekusi Tutup Buku (+1 Bln)
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm mono" id="modalResetBtn">
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <p class="modal-closing-log mono" id="modalClosingLog">
+          Periode Aktif: Bulan 0 (Data Dummy 10 Kamar siap uji). Klik "Eksekusi Tutup Buku" untuk menguji amortisasi akun 202 → 401 dan penyusutan 504 → 104 secara real-time.
+        </p>
+
+        <!-- Full 14 Chart of Accounts Table from PRD -->
+        <div class="table-scroll modal-coa-wrap">
+          <table class="coa-table">
+            <thead>
+              <tr>
+                <th>Kode</th>
+                <th>Nama Akun</th>
+                <th>Klasifikasi</th>
+                <th>Saldo Normal</th>
+                <th class="num-col">Saldo Simulasi (Rp)</th>
+              </tr>
+            </thead>
+            <tbody id="coaTableBody">
+              <!-- Populated dynamically by script.js -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <span class="mono modal-footer-note">PRD v1.0 • Validasi Persamaan Akuntansi (∑ Debit = ∑ Kredit)</span>
+        <a href="#simulator" class="btn btn-primary btn-sm" id="modalGoSimBtn">
+          Lanjut ke Simulator What-If →
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

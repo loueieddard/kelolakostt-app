@@ -1,0 +1,53 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: #F8F7F4;
+    color: #141514;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    letter-spacing: -0.03em;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom architectural range slider */
+input[type='range'].kost-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 2px;
+  background: #E2E0D8;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type='range'].kost-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  background: #0F5132;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 0 0 1px #0F5132;
+  cursor: pointer;
+}
+
+input[type='range'].kost-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  background: #0F5132;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 0 0 1px #0F5132;
+  cursor: pointer;
+}

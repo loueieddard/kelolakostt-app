@@ -1,0 +1,94 @@
+// KOSTNARA — Prisma Relational Schema (SQLite + ACID Double-Entry Ledger)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// 14 Akun Standar Chart of Accounts (CoA)
+model Account {
+  code          String        @id // Misal: '101', '201', '202', '401', '502'
+  name          String
+  type          String        // 'ASSET' | 'LIABILITY' | 'EQUITY' | 'REVENUE' | 'EXPENSE'
+  normalBalance String        // 'DEBIT' | 'CREDIT'
+  journalLines  JournalLine[]
+}
+
+/// Header Ayat Jurnal Umum (Double-Entry)
+model JournalHeader {
+  id            Int           @id @default(autoincrement())
+  date          DateTime      @default(now())
+  description   String
+  referenceType String        // 'CHECKIN' | 'CHECKOUT' | 'EXPENSE' | 'CLOSING' | 'INIT'
+  createdAt     DateTime      @default(now())
+  lines         JournalLine[]
+
+  @@index([date])
+  @@index([referenceType])
+}
+
+/// Baris Detail Debit / Kredit (Wajib SUM(debit) === SUM(credit) per JournalHeader)
+model JournalLine {
+  id              Int           @id @default(autoincrement())
+  journalHeaderId Int
+  accountCode     String
+  debit           Float         @default(0)
+  credit          Float         @default(0)
+
+  journalHeader   JournalHeader @relation(fields: [journalHeaderId], references: [id], onDelete: Cascade)
+  account         Account       @relation(fields: [accountCode], references: [code])
+
+  @@index([journalHeaderId])
+  @@index([accountCode])
+}
+
+/// Master Kamar Kos (Unit Economics Tracking)
+model Room {
+  id                   Int       @id @default(autoincrement())
+  roomNumber           String    @unique // Misal: 'K-01' s.d. 'K-10'
+  type                 String    // 'STANDAR' | 'VIP'
+  monthlyRate          Float
+  status               String    @default("AVAILABLE") // 'AVAILABLE' | 'OCCUPIED' | 'MAINTENANCE'
+  totalMaintenanceCost Float     @default(0)
+
+  tenants              Tenant[]
+  expenses             Expense[]
+}
+
+/// Penghuni Kos & Pelacakan Deposit / Sewa Diterima di Muka
+model Tenant {
+  id                     Int       @id @default(autoincrement())
+  name                   String
+  phone                  String
+  roomId                 Int
+  checkInDate            DateTime  @default(now())
+  checkOutDate           DateTime?
+  prepaidMonthsRemaining Int       @default(0)
+  depositHeld            Float     @default(0)
+  status                 String    @default("ACTIVE") // 'ACTIVE' | 'CHECKED_OUT'
+  isPaidOnTime           Boolean   @default(true)
+
+  room                   Room      @relation(fields: [roomId], references: [id])
+
+  @@index([roomId])
+  @@index([status])
+}
+
+/// Pencatatan Pengeluaran Operasional, Utilitas & Perbaikan Kamar
+model Expense {
+  id          Int      @id @default(autoincrement())
+  date        DateTime @default(now())
+  category    String   // 'UTILITY' | 'MAINTENANCE' | 'OPERATIONAL'
+  roomId      Int?
+  description String
+  amount      Float
+
+  room        Room?    @relation(fields: [roomId], references: [id])
+
+  @@index([category])
+  @@index([roomId])
+}
