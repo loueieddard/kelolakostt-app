@@ -19,7 +19,7 @@ const NAV_ITEMS = [
   { id: 'simulator', label: 'Lab Simulator What-If', icon: SlidersHorizontal },
 ];
 
-export default function HeaderBar({ activeTab, onSelectTab }) {
+export default function HeaderBar({ activeTab, onSelectTab, onBackToHome }) {
   const { reports, activeAction, seedDummyData } = useKost();
 
   const bs = reports?.balanceSheet;
@@ -64,8 +64,16 @@ export default function HeaderBar({ activeTab, onSelectTab }) {
           )}
         </div>
 
-        {/* Demo Reset Control */}
-        <div className="flex items-center gap-2">
+        {/* Demo Reset Control & Back to Landing */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onBackToHome}
+            className="inline-flex items-center gap-1 rounded border border-hairline-strong bg-white px-2.5 py-1.5 font-mono text-[11px] font-medium text-ink-secondary transition hover:border-ink hover:text-ink"
+          >
+            ← Kembali ke Beranda
+          </button>
+
           <button
             type="button"
             onClick={seedDummyData}

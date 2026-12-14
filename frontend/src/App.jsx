@@ -1,19 +1,60 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, AlertCircle, X } from 'lucide-react';
 import { KostProvider, useKost } from './context/KostContext';
 import HeaderBar from './components/HeaderBar';
+import LandingPage from './pages/LandingPage';
 import DashboardPage from './pages/DashboardPage';
 import OperationsPage from './pages/OperationsPage';
 import AccountingPage from './pages/AccountingPage';
 import SimulatorPage from './pages/SimulatorPage';
 
+function getInitialViewFromPath() {
+  if (typeof window === 'undefined') return 'landing';
+  return window.location.pathname.startsWith('/app') ? 'app' : 'landing';
+}
+
 function AppShell() {
+  const [view, setView] = useState(getInitialViewFromPath);
   const [activeTab, setActiveTab] = useState('dashboard');
   const { error, toast, clearError, clearToast } = useKost();
 
+  // Sinkronkan tombol Back/Forward browser antara Landing Page (/) & Aplikasi Utama (/app)
+  useEffect(() => {
+    const onPopState = () => {
+      setView(getInitialViewFromPath());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const enterMainApp = useCallback((initialTab = 'dashboard') => {
+    setActiveTab(initialTab);
+    setView('app');
+    if (window.location.pathname !== '/app') {
+      window.history.pushState({}, '', '/app');
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, []);
+
+  const backToLanding = useCallback(() => {
+    setView('landing');
+    if (window.location.pathname !== '/') {
+      window.history.pushState({}, '', '/');
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, []);
+
+  if (view === 'landing') {
+    return <LandingPage onEnterApp={enterMainApp} />;
+  }
+
   return (
     <div className="min-h-screen bg-alabaster text-ink">
-      <HeaderBar activeTab={activeTab} onSelectTab={setActiveTab} />
+      <HeaderBar
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        onBackToHome={backToLanding}
+      />
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         {error && (
