@@ -6,26 +6,29 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import { apiRequest, API_BASE_URL } from '../services/apiClient';
+import {
+  applyCheckIn,
+  applyCheckOut,
+  applyMonthlyClosing,
+  applyRecordExpense,
+  computeDashboardAnalytics,
+  computeEnrichedRooms,
+  computeEnrichedTenants,
+  computeFinancialStatements,
+  computeWhatIfSimulation,
+  createSeededState,
+  loadInitialState,
+  saveStateToStorage,
+} from '../engine/kostEngine';
 
 const KostContext = createContext(null);
 
 export function KostProvider({ children }) {
-  // Data state sinkron dari REST API Backend (tanpa localStorage)
-  const [dashboard, setDashboard] = useState(null);
-  const [rooms, setRooms] = useState([]);
-  const [tenants, setTenants] = useState([]);
-  const [reports, setReports] = useState(null);
-  const [lastFairBillSplit, setLastFairBillSplit] = useState(null);
-
-  // Loading & Error states
-  const [isInitialLoading, setIsInitialLoading] = useState(true);
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [activeAction, setActiveAction] = useState(null); // 'seed' | 'checkin' | 'checkout' | 'expense' | 'closing' | null
+  // Database persisten 100% lokal di browser (localStorage) — siap deploy statis Netlify
+  const [ledgerState, setLedgerState] = useState(() => loadInitialState());
+  const [activeAction, setActiveAction] = useState(null);
   const [error, setError] = useState(null);
-  const [isBackendOffline, setIsBackendOffline] = useState(false);
   const [toast, setToast] = useState(null);
-  const [lastSyncedAt, setLastSyncedAt] = useState(null);
 
   const showToast = useCallback((type, message) => {
     setToast({ id: Date.now(), type, message });
@@ -34,235 +37,174 @@ export function KostProvider({ children }) {
   const clearToast = useCallback(() => setToast(null), []);
   const clearError = useCallback(() => setError(null), []);
 
-  // Auto-hide toast after 4.5s
+  // Auto-hide toast after 4s
   useEffect(() => {
     if (!toast) return undefined;
-    const timer = setTimeout(() => setToast(null), 4500);
+    const timer = setTimeout(() => setToast(null), 4000);
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const handleApiFailure = useCallback((err) => {
-    if (err?.name === 'AbortError') return;
-    const offline = Boolean(err?.isNetworkError);
-    setIsBackendOffline(offline);
-    setError(err?.message || 'Terjadi kesalahan saat berkomunikasi dengan server backend.');
+  // Helper atomik: simpan ke React state & localStorage secara sinkron
+  const commitState = useCallback((nextState) => {
+    saveStateToStorage(nextState);
+    setLedgerState(nextState);
   }, []);
 
-  /**
-   * Memanggil 4 endpoint GET utama secara paralel:
-   * - GET /api/dashboard
-   * - GET /api/rooms
-   * - GET /api/tenants
-   * - GET /api/accounting/reports
-   */
-  const fetchAllData = useCallback(
-    async ({ silent = false } = {}) => {
-      if (!silent) {
-        setIsSyncing(true);
-      }
-
-      try {
-        const [dashRes, roomsRes, tenantsRes, reportsRes] = await Promise.all([
-          apiRequest('/dashboard'),
-          apiRequest('/rooms'),
-          apiRequest('/tenants'),
-          apiRequest('/accounting/reports'),
-        ]);
-
-        setDashboard(dashRes.data);
-        setRooms(roomsRes.data || []);
-        setTenants(tenantsRes.data || []);
-        setReports(reportsRes.data);
-        setIsBackendOffline(false);
-        setError(null);
-        setLastSyncedAt(new Date().toISOString());
-        return true;
-      } catch (err) {
-        handleApiFailure(err);
-        return false;
-      } finally {
-        setIsInitialLoading(false);
-        setIsSyncing(false);
-      }
-    },
-    [handleApiFailure]
+  // Laporan keuangan, KOST-Index, rooms & tenants dihitung real-time di memori browser
+  const reports = useMemo(
+    () => computeFinancialStatements(ledgerState),
+    [ledgerState]
   );
 
-  // Muat data awal dari backend saat aplikasi pertama kali dibuka
-  useEffect(() => {
-    fetchAllData();
-  }, [fetchAllData]);
+  const dashboard = useMemo(
+    () => computeDashboardAnalytics(ledgerState, reports),
+    [ledgerState, reports]
+  );
+
+  const rooms = useMemo(
+    () => computeEnrichedRooms(ledgerState),
+    [ledgerState]
+  );
+
+  const tenants = useMemo(
+    () => computeEnrichedTenants(ledgerState),
+    [ledgerState]
+  );
 
   /**
-   * POST /api/seed lalu me-refresh seluruh state aplikasi
+   * Reset & isi ulang data dummy 10 kamar + saldo awal + transaksi akrual + 1 tutup buku (Neraca Seimbang Rp 0)
    */
-  const seedDummyData = useCallback(async () => {
+  const seedDummyData = useCallback(() => {
     setActiveAction('seed');
     setError(null);
     try {
-      const res = await apiRequest('/seed', { method: 'POST' });
-      setLastFairBillSplit(null);
-      await fetchAllData({ silent: true });
-      showToast('success', res.message || 'Data dummy 10 kamar berhasil dimuat ulang.');
-      return { ok: true, data: res.data };
+      const freshState = createSeededState();
+      commitState(freshState);
+      showToast(
+        'success',
+        'Data dummy 10 kamar & siklus akrual 1 bulan berhasil dimuat ulang (Neraca Seimbang Rp 0).'
+      );
+      return { ok: true };
     } catch (err) {
-      handleApiFailure(err);
+      setError(err.message);
       showToast('error', err.message);
       return { ok: false, error: err.message };
     } finally {
       setActiveAction(null);
     }
-  }, [fetchAllData, handleApiFailure, showToast]);
+  }, [commitState, showToast]);
 
   /**
-   * POST /api/transactions/checkin
+   * Check-In penghuni baru (1 bulan -> 401, >1 bulan -> 202, Deposit -> 201)
    */
   const handleCheckIn = useCallback(
-    async (payload) => {
+    (payload) => {
       setActiveAction('checkin');
       setError(null);
       try {
-        const res = await apiRequest('/transactions/checkin', {
-          method: 'POST',
-          body: payload,
-        });
-        await fetchAllData({ silent: true });
-        showToast('success', res.message || 'Check-in penghuni berhasil dicatat.');
-        return { ok: true, data: res.data };
+        const result = applyCheckIn(ledgerState, payload);
+        commitState(result.nextState);
+        showToast('success', result.message);
+        return { ok: true };
       } catch (err) {
-        handleApiFailure(err);
+        setError(err.message);
         showToast('error', err.message);
         return { ok: false, error: err.message };
       } finally {
         setActiveAction(null);
       }
     },
-    [fetchAllData, handleApiFailure, showToast]
+    [ledgerState, commitState, showToast]
   );
 
   /**
-   * POST /api/transactions/checkout
+   * Check-Out & rekonsiliasi deposit (201 -> 101 Kas & 402 Denda)
    */
   const handleCheckOut = useCallback(
-    async (payload) => {
+    (payload) => {
       setActiveAction('checkout');
       setError(null);
       try {
-        const res = await apiRequest('/transactions/checkout', {
-          method: 'POST',
-          body: payload,
-        });
-        await fetchAllData({ silent: true });
-        showToast('success', res.message || 'Check-out & rekonsiliasi deposit selesai.');
-        return { ok: true, data: res.data };
+        const result = applyCheckOut(ledgerState, payload);
+        commitState(result.nextState);
+        showToast('success', result.message);
+        return { ok: true };
       } catch (err) {
-        handleApiFailure(err);
+        setError(err.message);
         showToast('error', err.message);
         return { ok: false, error: err.message };
       } finally {
         setActiveAction(null);
       }
     },
-    [fetchAllData, handleApiFailure, showToast]
+    [ledgerState, commitState, showToast]
   );
 
   /**
-   * POST /api/transactions/expense
+   * Pengeluaran operasional / utilitas (Fair Bill Split) / maintenance kamar
    */
   const handleRecordExpense = useCallback(
-    async (payload) => {
+    (payload) => {
       setActiveAction('expense');
       setError(null);
       try {
-        const res = await apiRequest('/transactions/expense', {
-          method: 'POST',
-          body: payload,
-        });
-        if (res.data?.fairBillSplit) {
-          setLastFairBillSplit(res.data.fairBillSplit);
-        }
-        await fetchAllData({ silent: true });
-        showToast('success', res.message || 'Pengeluaran berhasil dijurnal.');
-        return { ok: true, data: res.data };
+        const result = applyRecordExpense(ledgerState, payload);
+        commitState(result.nextState);
+        showToast('success', result.message);
+        return { ok: true, fairBillSplit: result.fairBillSplit };
       } catch (err) {
-        handleApiFailure(err);
+        setError(err.message);
         showToast('error', err.message);
         return { ok: false, error: err.message };
       } finally {
         setActiveAction(null);
       }
     },
-    [fetchAllData, handleApiFailure, showToast]
+    [ledgerState, commitState, showToast]
   );
 
   /**
-   * POST /api/accounting/closing
+   * Tutup Buku & Amortisasi Bulanan (202 -> 401 & 504 -> 104)
    */
   const handleMonthlyClosing = useCallback(
-    async (depreciationAmount = 1000000) => {
+    (depreciationAmount = 1000000) => {
       setActiveAction('closing');
       setError(null);
       try {
-        const res = await apiRequest('/accounting/closing', {
-          method: 'POST',
-          body: { depreciationAmount: Number(depreciationAmount) },
-        });
-        await fetchAllData({ silent: true });
-        showToast('success', res.message || 'Tutup buku & amortisasi bulanan berhasil.');
-        return { ok: true, data: res.data };
+        const result = applyMonthlyClosing(ledgerState, depreciationAmount);
+        commitState(result.nextState);
+        showToast('success', result.message);
+        return { ok: true };
       } catch (err) {
-        handleApiFailure(err);
+        setError(err.message);
         showToast('error', err.message);
         return { ok: false, error: err.message };
       } finally {
         setActiveAction(null);
       }
     },
-    [fetchAllData, handleApiFailure, showToast]
+    [ledgerState, commitState, showToast]
   );
 
   /**
-   * POST /api/simulator/what-if (Read-Only, dipanggil dengan debounce 300ms dari SimulatorPage)
+   * Kalkulasi Lab Simulator What-If secara instan di memori browser (Read-Only, 0ms latency)
    */
   const runWhatIfSimulation = useCallback(
-    async (params, signal) => {
-      try {
-        const res = await apiRequest('/simulator/what-if', {
-          method: 'POST',
-          body: params,
-          signal,
-        });
-        setIsBackendOffline(false);
-        return { ok: true, data: res.data };
-      } catch (err) {
-        if (err?.name === 'AbortError') {
-          return { ok: false, aborted: true };
-        }
-        if (err?.isNetworkError) {
-          setIsBackendOffline(true);
-        }
-        return { ok: false, error: err?.message || 'Gagal menjalankan simulasi.' };
-      }
-    },
-    []
+    (params) => computeWhatIfSimulation(ledgerState, reports, params),
+    [ledgerState, reports]
   );
 
   const value = useMemo(
     () => ({
-      apiBaseUrl: API_BASE_URL,
       dashboard,
       rooms,
       tenants,
       reports,
-      lastFairBillSplit,
-      isInitialLoading,
-      isSyncing,
+      lastFairBillSplit: ledgerState.lastFairBillSplit || null,
+      isInitialLoading: false,
       activeAction,
       error,
-      isBackendOffline,
       toast,
-      lastSyncedAt,
-      fetchAllData,
       seedDummyData,
       handleCheckIn,
       handleCheckOut,
@@ -277,15 +219,10 @@ export function KostProvider({ children }) {
       rooms,
       tenants,
       reports,
-      lastFairBillSplit,
-      isInitialLoading,
-      isSyncing,
+      ledgerState.lastFairBillSplit,
       activeAction,
       error,
-      isBackendOffline,
       toast,
-      lastSyncedAt,
-      fetchAllData,
       seedDummyData,
       handleCheckIn,
       handleCheckOut,

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ResponsiveContainer,
   LineChart,
@@ -16,9 +16,8 @@ import {
   TrendingUp,
   Hammer,
   ShieldAlert,
-  Loader2,
-  AlertCircle,
   Lock,
+  Zap,
 } from 'lucide-react';
 import { useKost } from '../context/KostContext';
 import { formatRp } from '../utils/formatters';
@@ -26,11 +25,11 @@ import { formatRp } from '../utils/formatters';
 export default function SimulatorPage() {
   const { dashboard, runWhatIfSimulation } = useKost();
 
-  // Parameter state untuk 3 skenario PRD
-  const [params, setParams] = useState({
+  // Parameter state untuk 3 skenario PRD — dieksekusi langsung secara instan (0ms) di memori browser
+  const [params, setParams] = useState(() => ({
     tariffElasticity: {
       tariffChangePercent: 10,
-      simulatedOccupiedRooms: 8,
+      simulatedOccupiedRooms: dashboard?.kpis?.occupiedRooms ?? 8,
       utilityIncreasePercent: 5,
     },
     roomUpgrade: {
@@ -45,63 +44,13 @@ export default function SimulatorPage() {
       capexMonth: 2,
       months: 6,
     },
-  });
+  }));
 
-  const [simResult, setSimResult] = useState(null);
-  const [isSimLoading, setIsSimLoading] = useState(true);
-  const [simError, setSimError] = useState(null);
-  const abortRef = useRef(null);
-
-  // Sync default occupied rooms once dashboard loads initially
-  const hasSyncedBaseline = useRef(false);
-  useEffect(() => {
-    if (!hasSyncedBaseline.current && dashboard?.kpis?.occupiedRooms !== undefined) {
-      hasSyncedBaseline.current = true;
-      setParams((prev) => ({
-        ...prev,
-        tariffElasticity: {
-          ...prev.tariffElasticity,
-          simulatedOccupiedRooms: dashboard.kpis.occupiedRooms,
-        },
-      }));
-    }
-  }, [dashboard]);
-
-  // Debounce 300ms setiap kali parameter slider diubah -> POST /api/simulator/what-if
-  useEffect(() => {
-    setIsSimLoading(true);
-    setSimError(null);
-
-    const timer = setTimeout(async () => {
-      if (abortRef.current) {
-        abortRef.current.abort();
-      }
-      const controller = new AbortController();
-      abortRef.current = controller;
-
-      const res = await runWhatIfSimulation(params, controller.signal);
-      if (res.aborted) return;
-
-      if (res.ok) {
-        setSimResult(res.data);
-        setSimError(null);
-      } else {
-        setSimError(res.error || 'Gagal menjalankan simulasi What-If.');
-      }
-      setIsSimLoading(false);
-    }, 300);
-
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [params, runWhatIfSimulation]);
-
-  // Cleanup abort controller on unmount
-  useEffect(() => {
-    return () => {
-      if (abortRef.current) abortRef.current.abort();
-    };
-  }, []);
+  // Kalkulasi real-time tanpa delay & tanpa mengubah data asli
+  const simResult = useMemo(
+    () => runWhatIfSimulation(params),
+    [params, runWhatIfSimulation]
+  );
 
   const updateSection = (section, key, value) => {
     setParams((prev) => ({
@@ -113,12 +62,12 @@ export default function SimulatorPage() {
     }));
   };
 
-  const tOut = simResult?.scenarios?.tariffElasticity?.outputs;
-  const tCurve = simResult?.scenarios?.tariffElasticity?.breakEvenCurve || [];
-  const uOut = simResult?.scenarios?.roomUpgrade?.outputs;
-  const cOut = simResult?.scenarios?.cashStressTest?.outputs;
-  const cProj = simResult?.scenarios?.cashStressTest?.projections || [];
-  const totalRooms = simResult?.baseline?.totalRooms || 10;
+  const tOut = simResult.scenarios.tariffElasticity.outputs;
+  const tCurve = simResult.scenarios.tariffElasticity.breakEvenCurve;
+  const uOut = simResult.scenarios.roomUpgrade.outputs;
+  const cOut = simResult.scenarios.cashStressTest.outputs;
+  const cProj = simResult.scenarios.cashStressTest.projections;
+  const totalRooms = simResult.baseline.totalRooms || 10;
 
   return (
     <div className="space-y-6">
@@ -127,39 +76,21 @@ export default function SimulatorPage() {
         <div>
           <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-forest">
             <Lock className="h-3.5 w-3.5" />
-            LAB SIMULATOR WHAT-IF (READ-ONLY SANDBOX • DEBOUNCE 300ms)
+            LAB SIMULATOR WHAT-IF (READ-ONLY IN-MEMORY ENGINE)
           </div>
           <h2 className="mt-1 font-display text-xl font-bold text-ink">
             Simulasi Tarif, Capital Budgeting Renovasi, &amp; Stress-Test Arus Kas
           </h2>
           <p className="mt-0.5 text-xs text-ink-secondary">
-            Menggunakan saldo aktual dari database sebagai baseline tanpa mengubah data transaksi asli di Laporan Keuangan.
+            Menggunakan saldo aktual dari Local Storage sebagai baseline dan menghitung proyeksi secara real-time tanpa mengubah data Laporan Keuangan.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          {isSimLoading ? (
-            <span className="inline-flex items-center gap-1.5 rounded border border-emerald-border bg-emerald-soft px-3 py-1.5 font-mono text-xs font-semibold text-emerald-forest">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Menghitung API...
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 rounded border border-hairline bg-alabaster px-3 py-1.5 font-mono text-xs text-ink-secondary">
-              <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-forest" />
-              Tersinkronisasi dengan Backend
-            </span>
-          )}
-        </div>
+        <span className="inline-flex items-center gap-1.5 rounded border border-emerald-border bg-emerald-soft px-3 py-1.5 font-mono text-xs font-semibold text-emerald-forest">
+          <Zap className="h-3.5 w-3.5" />
+          Real-Time Instant Engine (0ms)
+        </span>
       </section>
-
-      {simError && (
-        <div className="flex items-start gap-2.5 rounded-md border border-terracotta-border bg-terracotta-soft p-4 text-xs text-terracotta">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <div>
-            <strong className="font-semibold">Gagal Memanggil Simulator API:</strong> {simError}
-          </div>
-        </div>
-      )}
 
       {/* ====================================================================
           SKENARIO 1: Elastisitas Tarif & Break-Even Occupancy + LineChart
@@ -172,19 +103,17 @@ export default function SimulatorPage() {
               1. Simulator Elastisitas Tarif &amp; Break-Even Occupancy
             </h3>
           </div>
-          {tOut && (
-            <span
-              className={`rounded px-2.5 py-1 font-mono text-xs font-bold ${
-                tOut.status === 'UNTUNG'
-                  ? 'bg-emerald-forest text-white'
-                  : tOut.status === 'RUGI'
-                  ? 'bg-terracotta text-white'
-                  : 'bg-ink text-white'
-              }`}
-            >
-              STATUS: {tOut.status}
-            </span>
-          )}
+          <span
+            className={`rounded px-2.5 py-1 font-mono text-xs font-bold ${
+              tOut.status === 'UNTUNG'
+                ? 'bg-emerald-forest text-white'
+                : tOut.status === 'RUGI'
+                ? 'bg-terracotta text-white'
+                : 'bg-ink text-white'
+            }`}
+          >
+            STATUS: {tOut.status}
+          </span>
         </div>
 
         <div className="mt-5 grid gap-6 lg:grid-cols-12">
@@ -195,8 +124,7 @@ export default function SimulatorPage() {
                 <label className="font-semibold text-ink">Penyesuaian Tarif Sewa</label>
                 <span className="font-mono font-bold text-emerald-forest tabular-nums">
                   {params.tariffElasticity.tariffChangePercent > 0 ? '+' : ''}
-                  {params.tariffElasticity.tariffChangePercent}%{' '}
-                  {tOut ? `(${formatRp(tOut.simulatedAverageRate)})` : ''}
+                  {params.tariffElasticity.tariffChangePercent}% ({formatRp(tOut.simulatedAverageRate)})
                 </span>
               </div>
               <input
@@ -275,50 +203,49 @@ export default function SimulatorPage() {
               </div>
             </div>
 
-            {tOut && (
-              <p className="rounded border border-hairline bg-white p-3 text-xs leading-relaxed text-ink-secondary">
-                {tOut.advisoryNote}
-              </p>
-            )}
+            <p className="rounded border border-hairline bg-white p-3 text-xs leading-relaxed text-ink-secondary">
+              {tOut.advisoryNote}
+            </p>
           </div>
 
           {/* Outputs & Recharts LineChart */}
           <div className="flex flex-col justify-between space-y-4 lg:col-span-7">
-            {tOut && (
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className="rounded border border-hairline bg-alabaster p-3.5">
-                  <span className="text-[11px] text-ink-muted">Estimasi Pendapatan</span>
-                  <p className="mt-1 font-mono text-lg font-bold text-ink tabular-nums">
-                    {formatRp(tOut.simulatedMonthlyRevenue)}
-                  </p>
-                </div>
-                <div className="rounded border border-hairline-strong bg-white p-3.5">
-                  <span className="text-[11px] text-ink-muted">Laba Operasional Bersih</span>
-                  <p
-                    className={`mt-1 font-mono text-lg font-bold tabular-nums ${
-                      tOut.simulatedOperatingProfit >= 0
-                        ? 'text-emerald-forest'
-                        : 'text-terracotta'
-                    }`}
-                  >
-                    {formatRp(tOut.simulatedOperatingProfit, true)}
-                  </p>
-                </div>
-                <div className="rounded border border-hairline bg-alabaster p-3.5">
-                  <span className="text-[11px] text-ink-muted">Break-Even Occupancy</span>
-                  <p className="mt-1 font-mono text-lg font-bold text-ink tabular-nums">
-                    {tOut.breakEvenRoomsMin !== null ? `${tOut.breakEvenRoomsMin} Kamar` : '—'}
-                  </p>
-                  <span className="font-mono text-[10px] text-ink-muted">
-                    Exact {tOut.breakEvenRoomsExact ?? '—'} • {tOut.breakEvenOccupancyPercent ?? 0}%
-                  </span>
-                </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded border border-hairline bg-alabaster p-3.5">
+                <span className="text-[11px] text-ink-muted">Estimasi Pendapatan</span>
+                <p className="mt-1 font-mono text-lg font-bold text-ink tabular-nums">
+                  {formatRp(tOut.simulatedMonthlyRevenue)}
+                </p>
               </div>
-            )}
+              <div className="rounded border border-hairline-strong bg-white p-3.5">
+                <span className="text-[11px] text-ink-muted">Laba Operasional Bersih</span>
+                <p
+                  className={`mt-1 font-mono text-lg font-bold tabular-nums ${
+                    tOut.simulatedOperatingProfit >= 0
+                      ? 'text-emerald-forest'
+                      : 'text-terracotta'
+                  }`}
+                >
+                  {formatRp(tOut.simulatedOperatingProfit, true)}
+                </p>
+              </div>
+              <div className="rounded border border-hairline bg-alabaster p-3.5">
+                <span className="text-[11px] text-ink-muted">Break-Even Occupancy</span>
+                <p className="mt-1 font-mono text-lg font-bold text-ink tabular-nums">
+                  {tOut.breakEvenRoomsMin != null ? `${tOut.breakEvenRoomsMin} Kamar` : '—'}
+                </p>
+                <span className="font-mono text-[10px] text-ink-muted">
+                  Exact {tOut.breakEvenRoomsExact ?? '—'} • {tOut.breakEvenOccupancyPercent ?? 0}%
+                </span>
+              </div>
+            </div>
 
             <div className="h-60 w-full rounded border border-hairline bg-white p-3">
               <div className="mb-1 flex items-center justify-between font-mono text-[10.5px] text-ink-muted">
-                <span>KURVA TITIK IMPAS (PENDAPATAN VS BEBAN OPERASIONAL)</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <SlidersHorizontal className="h-3 w-3" />
+                  KURVA TITIK IMPAS (PENDAPATAN VS BEBAN OPERASIONAL)
+                </span>
                 <span>Sumbu X: Kamar Terisi</span>
               </div>
               <ResponsiveContainer width="100%" height="90%">
@@ -356,7 +283,7 @@ export default function SimulatorPage() {
                     dot={false}
                     name="operatingCost"
                   />
-                  {tOut && tOut.breakEvenRoomsMin != null && (
+                  {tOut.breakEvenRoomsMin != null && (
                     <ReferenceLine
                       x={tOut.breakEvenRoomsMin}
                       stroke="#141514"
@@ -442,60 +369,56 @@ export default function SimulatorPage() {
             </label>
           </div>
 
-          {uOut && (
-            <div className="mt-5 space-y-3">
-              <div className="grid grid-cols-2 gap-3 font-mono tabular-nums">
-                <div className="rounded border border-hairline bg-alabaster p-3">
-                  <span className="text-[10.5px] text-ink-muted">Total Investasi</span>
-                  <p className="mt-0.5 text-sm font-bold text-ink">
-                    {formatRp(uOut.totalInvestment)}
-                  </p>
-                </div>
-                <div className="rounded border border-hairline bg-alabaster p-3">
-                  <span className="text-[10.5px] text-ink-muted">Tambahan Laba/Bln</span>
-                  <p
-                    className={`mt-0.5 text-sm font-bold ${
-                      uOut.additionalMonthlyNetProfit > 0
-                        ? 'text-emerald-forest'
-                        : 'text-terracotta'
-                    }`}
-                  >
-                    {formatRp(uOut.additionalMonthlyNetProfit, true)}
-                  </p>
-                </div>
-                <div className="rounded border border-hairline-strong bg-white p-3">
-                  <span className="text-[10.5px] text-ink-muted">Payback Period</span>
-                  <p className="mt-0.5 text-base font-bold text-ink">
-                    {uOut.paybackPeriodMonths !== null
-                      ? `${uOut.paybackPeriodMonths} Bulan`
-                      : 'Tidak Balik Modal'}
-                  </p>
-                </div>
-                <div className="rounded border border-hairline-strong bg-white p-3">
-                  <span className="text-[10.5px] text-ink-muted">ROI Tahunan</span>
-                  <p
-                    className={`mt-0.5 text-base font-bold ${
-                      (uOut.annualRoiPercent || 0) > 0
-                        ? 'text-emerald-forest'
-                        : 'text-terracotta'
-                    }`}
-                  >
-                    {uOut.annualRoiPercent !== null ? `${uOut.annualRoiPercent}%` : '—'}
-                  </p>
-                </div>
+          <div className="mt-5 space-y-3">
+            <div className="grid grid-cols-2 gap-3 font-mono tabular-nums">
+              <div className="rounded border border-hairline bg-alabaster p-3">
+                <span className="text-[10.5px] text-ink-muted">Total Investasi</span>
+                <p className="mt-0.5 text-sm font-bold text-ink">
+                  {formatRp(uOut.totalInvestment)}
+                </p>
               </div>
-
-              <div
-                className={`rounded border p-3 text-xs leading-relaxed ${
-                  uOut.feasibility === 'NOT_FEASIBLE'
-                    ? 'border-terracotta-border bg-terracotta-soft text-terracotta'
-                    : 'border-emerald-border bg-emerald-soft text-emerald-forest'
-                }`}
-              >
-                {uOut.advisoryNote}
+              <div className="rounded border border-hairline bg-alabaster p-3">
+                <span className="text-[10.5px] text-ink-muted">Tambahan Laba/Bln</span>
+                <p
+                  className={`mt-0.5 text-sm font-bold ${
+                    uOut.additionalMonthlyNetProfit > 0
+                      ? 'text-emerald-forest'
+                      : 'text-terracotta'
+                  }`}
+                >
+                  {formatRp(uOut.additionalMonthlyNetProfit, true)}
+                </p>
+              </div>
+              <div className="rounded border border-hairline-strong bg-white p-3">
+                <span className="text-[10.5px] text-ink-muted">Payback Period</span>
+                <p className="mt-0.5 text-base font-bold text-ink">
+                  {uOut.paybackPeriodMonths != null
+                    ? `${uOut.paybackPeriodMonths} Bulan`
+                    : 'Tidak Balik Modal'}
+                </p>
+              </div>
+              <div className="rounded border border-hairline-strong bg-white p-3">
+                <span className="text-[10.5px] text-ink-muted">ROI Tahunan</span>
+                <p
+                  className={`mt-0.5 text-base font-bold ${
+                    uOut.annualRoiPercent > 0 ? 'text-emerald-forest' : 'text-terracotta'
+                  }`}
+                >
+                  {uOut.annualRoiPercent}%
+                </p>
               </div>
             </div>
-          )}
+
+            <div
+              className={`rounded border p-3 text-xs leading-relaxed ${
+                uOut.feasibility === 'NOT_FEASIBLE'
+                  ? 'border-terracotta-border bg-terracotta-soft text-terracotta'
+                  : 'border-emerald-border bg-emerald-soft text-emerald-forest'
+              }`}
+            >
+              {uOut.advisoryNote}
+            </div>
+          </div>
         </div>
 
         {/* SKENARIO 3: Stress-Test Arus Kas 6 Bulan + AreaChart */}
@@ -507,17 +430,15 @@ export default function SimulatorPage() {
                 3. Stress-Test Arus Kas 6 Bulan &amp; Cash Runway
               </h3>
             </div>
-            {cOut && (
-              <span
-                className={`rounded px-2.5 py-1 font-mono text-[11px] font-bold ${
-                  cOut.hasCashShortfall
-                    ? 'bg-terracotta-soft text-terracotta border border-terracotta-border'
-                    : 'bg-emerald-soft text-emerald-forest border border-emerald-border'
-                }`}
-              >
-                RUNWAY: {cOut.cashRunwayLabel}
-              </span>
-            )}
+            <span
+              className={`rounded border px-2.5 py-1 font-mono text-[11px] font-bold ${
+                cOut.hasCashShortfall
+                  ? 'border-terracotta-border bg-terracotta-soft text-terracotta'
+                  : 'border-emerald-border bg-emerald-soft text-emerald-forest'
+              }`}
+            >
+              RUNWAY: {cOut.cashRunwayLabel}
+            </span>
           </div>
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -587,11 +508,9 @@ export default function SimulatorPage() {
             </ResponsiveContainer>
           </div>
 
-          {cOut && (
-            <p className="mt-3 rounded border border-hairline bg-alabaster p-3 text-xs text-ink-secondary">
-              {cOut.advisoryNote}
-            </p>
-          )}
+          <p className="mt-3 rounded border border-hairline bg-alabaster p-3 text-xs text-ink-secondary">
+            {cOut.advisoryNote}
+          </p>
         </div>
       </section>
     </div>
