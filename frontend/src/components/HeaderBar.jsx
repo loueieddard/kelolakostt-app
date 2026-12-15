@@ -26,7 +26,7 @@ export default function HeaderBar({ activeTab, onSelectTab, onBackToHome }) {
   const isBalanced = bs ? bs.isBalanced : true;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-hairline bg-alabaster/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-40 border-b border-hairline bg-alabaster/95 backdrop-blur-sm print:hidden">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         {/* Brand + Mode Standalone Badge + Balance Sheet Integrity Pill */}
         <div className="flex flex-wrap items-center gap-2.5">

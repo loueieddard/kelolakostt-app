@@ -42,7 +42,7 @@ function AppShell() {
         onBackToHome={handleBackToHome}
       />
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 print:max-w-none print:p-0">
         {error && (
           <div
             role="alert"
@@ -76,7 +76,7 @@ function AppShell() {
 
       {/* Toast Feedback Notification */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 max-w-md">
+        <div className="fixed bottom-5 right-5 z-50 max-w-md print:hidden">
           <div
             className={`flex items-start gap-2.5 rounded-md border px-4 py-3 text-xs shadow-sm ${
               toast.type === 'success'
