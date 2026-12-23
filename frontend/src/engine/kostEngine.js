@@ -137,15 +137,20 @@ const EXPENSE_CATEGORY_TO_COA = {
 const COA_MAP = Object.fromEntries(STANDARD_COA.map((a) => [a.code, a]));
 
 function roundIdr(value) {
-  return Math.round(Number(value || 0));
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.round(n) : 0;
 }
 
 function round2(num) {
-  return Math.round((Number(num) + Number.EPSILON) * 100) / 100;
+  const n = Number(num);
+  if (!Number.isFinite(n)) return 0;
+  return Math.round((n + Number.EPSILON) * 100) / 100;
 }
 
 function clamp(val, min, max) {
-  return Math.max(min, Math.min(max, val));
+  const n = Number(val);
+  if (!Number.isFinite(n)) return min;
+  return Math.max(min, Math.min(max, n));
 }
 
 function cloneState(state) {
@@ -1759,6 +1764,28 @@ export function computeCashAllocation(
   };
 }
 
+/**
+ * Membuat state bersih (Rp 0, 0 kamar, 0 penghuni, 0 jurnal) untuk setup profil kos baru.
+ */
+export function createEmptyState(newProfile = {}) {
+  const normalizedProfile = normalizeKostProfile(newProfile);
+  return {
+    version: 6,
+    isCleanStart: true,
+    kostProfile: normalizedProfile,
+    rooms: [],
+    tenants: [],
+    expenses: [],
+    journals: [],
+    checkoutHistory: [],
+    paymentReceipts: [],
+    roomPriceHistory: [],
+    lateFeePolicy: { ...DEFAULT_LATE_FEE_POLICY },
+    cashAllocationRules: { ...DEFAULT_CASH_ALLOCATION_RULES },
+    lastFairBillSplit: null,
+  };
+}
+
 /* ============================================================================
    SEED DATA GENERATOR (10 Kamar + Variasi Lunas, Mendekati Jatuh Tempo, Menunggak 1-7 & 8-30 Hari)
    ============================================================================ */
@@ -2265,13 +2292,17 @@ export function computeDashboardAnalytics(state, statements) {
   const weightedEfficiency = operationalEfficiencyScore * 0.25;
   const weightedMaintenance = maintenanceRatioScore * 0.2;
 
-  const compositeScore = round2(
-    weightedOccupancy + weightedPayment + weightedEfficiency + weightedMaintenance
-  );
+  const compositeScore =
+    totalRooms === 0
+      ? 0
+      : round2(weightedOccupancy + weightedPayment + weightedEfficiency + weightedMaintenance);
 
   let grade = 'PERLU TINDAKAN SEGERA';
   let status = 'CRITICAL';
-  if (compositeScore >= 85) {
+  if (totalRooms === 0) {
+    grade = 'BELUM ADA DATA';
+    status = 'EMPTY';
+  } else if (compositeScore >= 85) {
     grade = 'PRIMA & OPTIMAL';
     status = 'EXCELLENT';
   } else if (compositeScore >= 70) {
@@ -2348,22 +2379,22 @@ export function computeDashboardAnalytics(state, statements) {
     });
   }
 
-  if (occupancyScore < 70) {
+  if (totalRooms > 0 && occupancyScore < 70) {
     decisionAlerts.push({
       id: 'LOW_OCCUPANCY_RISK',
       severity: 'MEDIUM',
       category: 'OCCUPANCY',
-      title: `Okupansi Rendah (${round2(occupancyScore)}%) — Risiko Mendekati BEP`,
+      title: `Okupansi Rendah (${round2(occupancyScore)}%), Risiko Mendekati BEP`,
       message: `Saat ini hanya ${occupiedRooms} dari ${totalRooms} kamar yang terisi. Pendapatan berisiko turun di bawah biaya tetap operasional.`,
       recommendedAction:
         'Jalankan Simulator Elastisitas Tarif untuk menguji skenario promo diskon -10% atau paket termin 6 bulan.',
     });
-  } else if (occupancyScore >= 80) {
+  } else if (totalRooms > 0 && occupancyScore >= 80) {
     decisionAlerts.push({
       id: 'PRICING_POWER_OPPORTUNITY',
       severity: 'OPPORTUNITY',
       category: 'PRICING',
-      title: `Okupansi Kuat (${round2(occupancyScore)}%) — Peluang Optimasi Tarif`,
+      title: `Okupansi Kuat (${round2(occupancyScore)}%), Peluang Optimasi Tarif`,
       message: `${occupiedRooms} dari ${totalRooms} kamar terisi. Daya serap pasar menunjukkan ruang penyesuaian tarif atau upgrade unit kosong ke tipe VIP.`,
       recommendedAction:
         'Uji skenario kenaikan tarif +5% s.d. +10% atau upgrade kamar kosong di Lab Simulator untuk memantau Break-Even Occupancy.',
@@ -2449,27 +2480,33 @@ export function computeDashboardAnalytics(state, statements) {
  * Pure Synchronous In-Memory What-If Simulator (0ms latency, Read-Only, Division-by-Zero Safe)
  */
 export function computeWhatIfSimulation(state, statements, params = {}) {
-  const { rooms } = state;
+  const rooms = Array.isArray(state?.rooms) ? state.rooms : [];
+  const journals = Array.isArray(state?.journals) ? state.journals : [];
   const totalRooms = rooms.length;
+  const hasJournals = journals.length > 0;
   const effectiveTotalRooms = Math.max(1, totalRooms);
   const currentOccupiedRooms = rooms.filter((r) => r.status === 'OCCUPIED').length;
   const averageMonthlyRate =
-    rooms.length > 0
-      ? Math.round(rooms.reduce((sum, r) => sum + roundIdr(r.baseRent ?? r.monthlyRate), 0) / rooms.length)
-      : 850000;
+    totalRooms > 0
+      ? Math.round(rooms.reduce((sum, r) => sum + roundIdr(r.baseRent ?? r.monthlyRate), 0) / totalRooms)
+      : 0;
 
   const { accountBalances, incomeStatement } = statements;
-  const baselineCash = accountBalances['101']?.balance || 0;
-  const baselineUtilityCost = accountBalances['501']?.balance || 1280000;
-  const baselineMaintenanceCost = accountBalances['502']?.balance || 0;
-  const baselineOperationalCost = accountBalances['503']?.balance || 450000;
+  const baselineCash = roundIdr(accountBalances?.['101']?.balance || 0);
+  const baselineUtilityCost = hasJournals
+    ? roundIdr(accountBalances?.['501']?.balance || 0)
+    : 0;
+  const baselineMaintenanceCost = roundIdr(accountBalances?.['502']?.balance || 0);
+  const baselineOperationalCost = hasJournals
+    ? roundIdr(accountBalances?.['503']?.balance || 0)
+    : 0;
   const baselineOperatingExpenses =
-    incomeStatement.operatingExpenses > 0
-      ? incomeStatement.operatingExpenses
-      : baselineUtilityCost + baselineOperationalCost;
+    incomeStatement?.operatingExpenses > 0
+      ? roundIdr(incomeStatement.operatingExpenses)
+      : roundIdr(baselineUtilityCost + baselineMaintenanceCost + baselineOperationalCost);
 
-  const baselineRevenue = currentOccupiedRooms * averageMonthlyRate;
-  const baselineOperatingProfit = baselineRevenue - baselineOperatingExpenses;
+  const baselineRevenue = roundIdr(currentOccupiedRooms * averageMonthlyRate);
+  const baselineOperatingProfit = roundIdr(baselineRevenue - baselineOperatingExpenses);
 
   // 1. Elastisitas Tarif & Break-Even Occupancy
   const tariffInput = params.tariffElasticity || {};
@@ -2483,24 +2520,27 @@ export function computeWhatIfSimulation(state, statements, params = {}) {
 
   const simulatedAverageRate = Math.round(averageMonthlyRate * (1 + tariffChangePercent / 100));
   const simulatedUtilityCost = Math.round(baselineUtilityCost * (1 + utilityIncreasePercent / 100));
-  const simulatedTotalOperatingCost =
-    simulatedUtilityCost + baselineMaintenanceCost + baselineOperationalCost;
+  const simulatedTotalOperatingCost = roundIdr(
+    simulatedUtilityCost + baselineMaintenanceCost + baselineOperationalCost
+  );
 
-  const simulatedMonthlyRevenue = simulatedAverageRate * simulatedOccupiedRooms;
-  const simulatedOperatingProfit = simulatedMonthlyRevenue - simulatedTotalOperatingCost;
+  const simulatedMonthlyRevenue = roundIdr(simulatedAverageRate * simulatedOccupiedRooms);
+  const simulatedOperatingProfit = roundIdr(simulatedMonthlyRevenue - simulatedTotalOperatingCost);
 
   const breakEvenRoomsExact =
-    simulatedAverageRate > 0 ? round2(simulatedTotalOperatingCost / simulatedAverageRate) : null;
+    totalRooms > 0 && simulatedAverageRate > 0
+      ? round2(simulatedTotalOperatingCost / simulatedAverageRate)
+      : null;
   const breakEvenRoomsMin = breakEvenRoomsExact !== null ? Math.ceil(breakEvenRoomsExact) : null;
   const breakEvenOccupancyPercent =
     breakEvenRoomsMin !== null && totalRooms > 0
       ? round2((breakEvenRoomsMin / totalRooms) * 100)
-      : null;
+      : 0;
 
   const safetyMarginRoomsVsBep =
-    breakEvenRoomsMin !== null ? simulatedOccupiedRooms - breakEvenRoomsMin : null;
+    breakEvenRoomsMin !== null ? simulatedOccupiedRooms - breakEvenRoomsMin : 0;
   const minRoomsToMatchBaselineProfit =
-    simulatedAverageRate > 0
+    totalRooms > 0 && simulatedAverageRate > 0
       ? Math.ceil((baselineOperatingProfit + simulatedTotalOperatingCost) / simulatedAverageRate)
       : null;
   const maxVacancyToleranceVsBaseline =
@@ -2652,7 +2692,9 @@ export function computeWhatIfSimulation(state, statements, params = {}) {
           safetyMarginRoomsVsBep,
           maxVacancyToleranceVsBaseline,
           advisoryNote:
-            breakEvenRoomsMin !== null && simulatedOccupiedRooms < breakEvenRoomsMin
+            totalRooms === 0
+              ? 'Belum ada unit kamar terdaftar. Tambahkan kamar pertama di menu Operasional & Kamar untuk menjalankan simulasi elastisitas tarif.'
+              : breakEvenRoomsMin !== null && simulatedOccupiedRooms < breakEvenRoomsMin
               ? `PERINGATAN: Okupansi ${simulatedOccupiedRooms} kamar berada di bawah titik impas (${breakEvenRoomsMin} kamar). Defisit Rp ${Math.abs(
                   simulatedOperatingProfit
                 ).toLocaleString('id-ID')}/bulan.`

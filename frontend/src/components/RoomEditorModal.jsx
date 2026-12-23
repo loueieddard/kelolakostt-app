@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   X,
   Pencil,
@@ -6,7 +6,6 @@ import {
   Lock,
   CheckCircle2,
   History,
-  Sparkles,
 } from 'lucide-react';
 import {
   ROOM_TYPE_PRESETS,
@@ -42,6 +41,14 @@ export default function RoomEditorModal({
     () => priceHistory.filter((item) => Number(item.roomId) === Number(room?.id)),
     [priceHistory, room?.id]
   );
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
 
   if (!room) return null;
 
@@ -88,18 +95,18 @@ export default function RoomEditorModal({
     >
       <form
         onSubmit={handleSubmit}
-        className="flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-lg border border-ink bg-white"
+        className="flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-[16px] border border-[#e5e7eb] bg-[#ffffff]"
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-hairline bg-alabaster px-5 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-[#e5e7eb] bg-[#f4f2f0] px-5 py-4">
           <div>
-            <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-emerald-forest">
-              <Pencil className="h-3.5 w-3.5" />
-              EDITOR SPESIFIKASI FASILITAS &amp; HARGA KAMAR
+            <span className="ramp-caption inline-flex items-center gap-1.5 text-[#6d6c6b]">
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              EDITOR SPESIFIKASI &amp; HARGA KAMAR
             </span>
-            <h3 id="roomEditorModalTitle" className="mt-0.5 font-display text-lg font-bold text-ink">
-              Edit Kamar {room.roomNumber} —{' '}
-              <span className={isOccupied ? 'text-terracotta' : 'text-emerald-forest'}>
+            <h3 id="roomEditorModalTitle" className="mt-0.5 text-[20px] leading-[1.3] text-[#0c0a08]">
+              Edit Kamar {room.roomNumber}:{' '}
+              <span className="text-[#6d6c6b]">
                 {isOccupied ? `Terisi (${activeTenant.name})` : 'Kosong (Tersedia)'}
               </span>
             </h3>
@@ -107,10 +114,10 @@ export default function RoomEditorModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded border border-hairline-strong bg-white p-1.5 text-ink-secondary hover:text-ink"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-[6px] border border-[#e5e7eb] bg-[#ffffff] text-[#6d6c6b] hover:bg-[#f4f2f0] hover:text-[#0c0a08]"
             aria-label="Tutup modal edit kamar"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -172,8 +179,7 @@ export default function RoomEditorModal({
 
           {/* 2. Daftar Fasilitas Kamar */}
           <div>
-            <span className="mb-1.5 flex items-center gap-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-ink">
-              <Sparkles className="h-3.5 w-3.5 text-emerald-forest" />
+            <span className="ramp-caption mb-1.5 block text-[#6d6c6b]">
               2. Daftar Fasilitas Kamar ({facilities.length} dipilih)
             </span>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -272,17 +278,17 @@ export default function RoomEditorModal({
 
           {/* ATURAN PERLINDUNGAN AKUNTANSI AKRUAL (KHUSUS KAMAR TERISI) */}
           {isOccupied && (
-            <div className="space-y-3 rounded-md border border-amber-300 bg-amber-50/75 p-4">
+            <div className="space-y-3 rounded-[12px] border border-[#0c0a08] bg-[#f4f2f0] p-4">
               <div className="flex items-start gap-2.5">
-                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-800" />
-                <div className="leading-relaxed text-amber-950">
-                  <p className="font-bold">
-                    Perlindungan Kontrak Akrual — Kamar Sedang Terisi ({activeTenant.name})
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#0c0a08]" aria-hidden="true" />
+                <div className="leading-relaxed text-[#0c0a08]">
+                  <p>
+                    Perlindungan Kontrak Akrual: Kamar Sedang Terisi ({activeTenant.name})
                   </p>
-                  <p className="mt-1 text-[11.5px]">
+                  <p className="mt-1 text-[12px] text-[#6d6c6b]">
                     Perubahan tarif standar akan berlaku otomatis untuk penghuni baru atau siklus
                     perpanjangan kontrak berikutnya. Kontrak dan amortisasi sewa penghuni saat ini (
-                    <strong className="font-mono">{formatRp(currentContractRate)}/bln</strong>) tetap
+                    <span className="text-[#0c0a08] tabular-nums">{formatRp(currentContractRate)}/bln</span>) tetap
                     terkunci sesuai kesepakatan awal agar jurnal akrual tetap balance.
                   </p>
                 </div>
@@ -290,27 +296,27 @@ export default function RoomEditorModal({
 
               {/* Opsi terpisah: Upgrade Fasilitas Tengah Kontrak (Hanya untuk penghuni bulanan) */}
               {isPrepaidMultiMonth ? (
-                <div className="flex items-start gap-2 rounded border border-amber-300 bg-white/90 px-3 py-2.5 text-[11px] text-ink-secondary">
-                  <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-terracotta" />
+                <div className="flex items-start gap-2 rounded-[10px] border border-[#e5e7eb] bg-[#ffffff] px-3 py-2.5 text-[12px] text-[#6d6c6b]">
+                  <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0c0a08]" aria-hidden="true" />
                   <span>
-                    <strong>Terkunci Akun 202:</strong> Penghuni saat ini telah membayar lunas di
+                    Terkunci Akun 202: Penghuni saat ini telah membayar lunas di
                     muka ({activeTenant.prepaidMonthsRemaining} bulan tersisa pada Akun 202
                     Pendapatan Sewa Diterima di Muka). Opsi ubah tagihan bulan depan dinonaktifkan
                     agar amortisasi Tutup Buku bulanan tetap 100% presisi.
                   </span>
                 </div>
               ) : (
-                <label className="flex cursor-pointer items-start gap-2.5 rounded border border-amber-300 bg-white px-3 py-2.5 text-xs font-semibold text-ink">
+                <label className="flex min-h-[44px] cursor-pointer items-start gap-2.5 rounded-[10px] border border-[#e5e7eb] bg-[#ffffff] px-3 py-2.5 text-[12px] text-[#0c0a08]">
                   <input
                     type="checkbox"
                     checked={applyToCurrentTenantNextCycle}
                     onChange={(e) => setApplyToCurrentTenantNextCycle(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-forest"
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#1a1919]"
                   />
                   <span>
                     Terapkan tarif baru ke tagihan bulan depan penghuni saat ini (Upgrade Fasilitas
                     Tengah Kontrak)
-                    <span className="mt-0.5 block font-normal text-[11px] text-ink-muted">
+                    <span className="mt-0.5 block text-[11px] text-[#6d6c6b]">
                       Khusus penghuni bayar bulanan (bukan lunas multi-bulan Akun 202). Tidak
                       mengubah jurnal historis.
                     </span>
@@ -343,20 +349,20 @@ export default function RoomEditorModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-2 border-t border-hairline bg-alabaster px-5 py-3.5">
+        <div className="flex items-center justify-end gap-2 border-t border-[#e5e7eb] bg-[#f4f2f0] px-5 py-3.5">
           <button
             type="button"
             onClick={onClose}
-            className="rounded border border-hairline-strong bg-white px-4 py-2 text-xs font-semibold text-ink-secondary hover:text-ink"
+            className="inline-flex min-h-[44px] items-center rounded-[6px] border border-[#0c0a08] bg-transparent px-4 text-[13px] text-[#0c0a08] hover:bg-[#ffffff]"
           >
             Batal
           </button>
           <button
             type="submit"
             disabled={newPriceNum <= 0}
-            className="inline-flex items-center gap-1.5 rounded bg-emerald-forest px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-hover disabled:opacity-50"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] bg-[#e4f222] px-4 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#d6e41c] disabled:opacity-50"
           >
-            <CheckCircle2 className="h-4 w-4" />
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
             Simpan Spesifikasi &amp; Tarif
           </button>
         </div>

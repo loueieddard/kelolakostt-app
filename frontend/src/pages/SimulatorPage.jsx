@@ -17,13 +17,13 @@ import {
   Hammer,
   ShieldAlert,
   Lock,
-  Zap,
+  Plus,
 } from 'lucide-react';
 import { useKost } from '../context/KostContext';
 import IconBadge from '../components/IconBadge';
 import { formatRp } from '../utils/formatters';
 
-export default function SimulatorPage() {
+export default function SimulatorPage({ onNavigate }) {
   const { dashboard, runWhatIfSimulation } = useKost();
 
   // Parameter state untuk 3 skenario PRD — dieksekusi langsung secara instan (0ms) di memori browser
@@ -87,47 +87,70 @@ export default function SimulatorPage() {
   return (
     <div className="space-y-6">
       {/* Header Banner Read-Only Sandbox */}
-      <section className="group flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#C8EFE0] bg-[#E8F8F2] p-5 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
-        <div className="flex items-start gap-3.5">
-          <IconBadge icon={SlidersHorizontal} tone="analytics" size="lg" />
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6">
+        <div className="flex items-start gap-3.5 text-left">
+          <IconBadge icon={SlidersHorizontal} tone="analytics" size="md" />
           <div>
-            <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#008754]">
-              <Lock strokeWidth={2.2} className="h-3.5 w-3.5" />
-              LAB SIMULATOR WHAT-IF (READ-ONLY IN-MEMORY ENGINE)
+            <div className="ramp-caption flex items-center gap-1.5 text-[#6d6c6b]">
+              <Lock strokeWidth={1.75} className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>SIMULASI READ-ONLY</span>
             </div>
-            <h2 className="mt-0.5 font-display text-xl font-bold text-slate-800">
-              Simulasi Tarif, Capital Budgeting Renovasi, &amp; Stress-Test Arus Kas
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-600">
-              Menggunakan saldo aktual dari Local Storage sebagai baseline dan menghitung proyeksi secara real-time tanpa mengubah data Laporan Keuangan.
+            <h1 className="mt-0.5 text-[24px] leading-[1.17] text-[#0c0a08]">
+              Lab Simulator What-If
+            </h1>
+            <p className="mt-1 text-[14px] text-[#6d6c6b]">
+              Menggunakan saldo aktual sebagai baseline tanpa mengubah data Laporan Keuangan.
             </p>
           </div>
         </div>
-
-        <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#C8EFE0] bg-white px-3.5 py-2 font-mono text-xs font-bold text-[#008754] shadow-sm">
-          <Zap strokeWidth={2.2} className="h-3.5 w-3.5 text-amber-500" />
-          Real-Time Instant Engine (0ms)
-        </span>
       </section>
+
+      {totalRooms === 0 && (
+        <section className="rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6">
+          <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-4 text-left">
+              <IconBadge icon={SlidersHorizontal} tone="analytics" size="md" />
+              <div>
+                <p className="ramp-caption text-[#6d6c6b]">DATA KAMAR KOSONG</p>
+                <h2 className="mt-0.5 text-[20px] leading-[1.3] text-[#0c0a08]">
+                  Belum ada kamar untuk disimulasikan
+                </h2>
+                <p className="mt-1.5 max-w-lg text-[14px] leading-[1.5] text-[#6d6c6b]">
+                  Tambahkan kamar terlebih dahulu agar simulator dapat menghitung rata-rata tarif,
+                  titik impas (BEP), dan proyeksi arus kas dari data kos Anda.
+                </p>
+              </div>
+            </div>
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate('operations', { openAddRoom: true })}
+                className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-[6px] bg-[#e4f222] px-5 text-[14px] text-[#0c0a08] transition-colors hover:bg-[#d6e41c]"
+              >
+                <Plus strokeWidth={1.75} className="h-4 w-4" aria-hidden="true" />
+                <span>+ Tambah Kamar Pertama Anda</span>
+              </button>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* ====================================================================
           SKENARIO 1: Elastisitas Tarif & Break-Even Occupancy + LineChart
          ==================================================================== */}
-      <section className="group rounded-2xl border border-slate-200/75 bg-white p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-4">
+      <section className="rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e7eb] pb-4">
           <div className="flex items-center gap-3">
             <IconBadge icon={TrendingUp} tone="analytics" size="md" />
-            <h3 className="font-display text-lg font-bold text-ink">
+            <h3 className="text-[20px] leading-[1.3] text-[#0c0a08]">
               1. Simulator Elastisitas Tarif &amp; Break-Even Occupancy
             </h3>
           </div>
           <span
-            className={`rounded px-2.5 py-1 font-mono text-xs font-bold ${
+            className={`rounded-[6px] px-2.5 py-1 text-[10px] uppercase tracking-[0.018em] ${
               tOut.status === 'UNTUNG'
-                ? 'bg-emerald-forest text-white'
-                : tOut.status === 'RUGI'
-                ? 'bg-terracotta text-white'
-                : 'bg-ink text-white'
+                ? 'bg-[#e4f222] text-[#0c0a08]'
+                : 'bg-[#1a1919] text-[#ffffff]'
             }`}
           >
             STATUS: {tOut.status}
@@ -136,7 +159,7 @@ export default function SimulatorPage() {
 
         <div className="mt-5 grid gap-6 lg:grid-cols-12">
           {/* Controls */}
-          <div className="space-y-5 rounded border border-hairline bg-alabaster p-5 lg:col-span-5">
+          <div className="space-y-5 rounded-[12px] bg-[#f4f2f0] p-5 lg:col-span-5">
             <div>
               <div className="mb-1.5 flex justify-between text-xs">
                 <label className="font-semibold text-ink">Penyesuaian Tarif Sewa</label>
@@ -250,32 +273,32 @@ export default function SimulatorPage() {
               <div className="rounded border border-hairline bg-alabaster p-3.5">
                 <span className="text-[11px] text-ink-muted">Break-Even Occupancy</span>
                 <p className="mt-1 font-mono text-lg font-bold text-ink tabular-nums">
-                  {tOut.breakEvenRoomsMin != null ? `${tOut.breakEvenRoomsMin} Kamar` : '—'}
+                  {tOut.breakEvenRoomsMin != null ? `${tOut.breakEvenRoomsMin} Kamar` : '-'}
                 </p>
                 <span className="font-mono text-[10px] text-ink-muted">
-                  Exact {tOut.breakEvenRoomsExact ?? '—'} • {tOut.breakEvenOccupancyPercent ?? 0}%
+                  Exact {tOut.breakEvenRoomsExact ?? '-'} · {tOut.breakEvenOccupancyPercent ?? 0}%
                 </span>
               </div>
             </div>
 
-            <div className="h-60 w-full rounded border border-hairline bg-white p-3">
-              <div className="mb-1 flex items-center justify-between font-mono text-[10.5px] text-ink-muted">
+            <div className="h-60 w-full rounded-[12px] border border-[#e5e7eb] bg-[#ffffff] p-3">
+              <div className="mb-1 flex items-center justify-between text-[10px] uppercase tracking-[0.018em] text-[#6d6c6b]">
                 <span className="inline-flex items-center gap-1.5">
-                  <SlidersHorizontal className="h-3 w-3" />
+                  <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
                   KURVA TITIK IMPAS (PENDAPATAN VS BEBAN OPERASIONAL)
                 </span>
                 <span>Sumbu X: Kamar Terisi</span>
               </div>
               <ResponsiveContainer width="100%" height="90%">
                 <LineChart data={tCurve} margin={{ top: 8, right: 16, left: 8, bottom: 4 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E0D8" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                   <XAxis
                     dataKey="occupiedRooms"
-                    tick={{ fontSize: 11, fontFamily: 'JetBrains Mono' }}
+                    tick={{ fontSize: 11, fontFamily: 'Inter', fill: '#6d6c6b' }}
                   />
                   <YAxis
                     tickFormatter={(v) => `${Math.round(v / 1000000)}Jt`}
-                    tick={{ fontSize: 11, fontFamily: 'JetBrains Mono' }}
+                    tick={{ fontSize: 11, fontFamily: 'Inter', fill: '#6d6c6b' }}
                   />
                   <Tooltip
                     formatter={(val, name) => [
@@ -287,15 +310,15 @@ export default function SimulatorPage() {
                   <Line
                     type="monotone"
                     dataKey="revenue"
-                    stroke="#0F5132"
-                    strokeWidth={2.5}
-                    dot={{ r: 3 }}
+                    stroke="#0c0a08"
+                    strokeWidth={2}
+                    dot={{ r: 3, fill: '#e4f222', stroke: '#0c0a08' }}
                     name="revenue"
                   />
                   <Line
                     type="monotone"
                     dataKey="operatingCost"
-                    stroke="#C2410C"
+                    stroke="#6d6c6b"
                     strokeWidth={2}
                     strokeDasharray="5 4"
                     dot={false}
@@ -304,7 +327,7 @@ export default function SimulatorPage() {
                   {tOut.breakEvenRoomsMin != null && (
                     <ReferenceLine
                       x={tOut.breakEvenRoomsMin}
-                      stroke="#141514"
+                      stroke="#0c0a08"
                       strokeDasharray="3 3"
                     />
                   )}
@@ -320,10 +343,10 @@ export default function SimulatorPage() {
          ==================================================================== */}
       <section className="grid gap-6 lg:grid-cols-12">
         {/* SKENARIO 2: Capital Budgeting Upgrade Kamar */}
-        <div className="group rounded-2xl border border-slate-200/75 bg-white p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)] lg:col-span-5">
-          <div className="flex items-center gap-3 border-b border-slate-200/80 pb-3">
+        <div className="rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6 lg:col-span-5">
+          <div className="flex items-center gap-3 border-b border-[#e5e7eb] pb-4">
             <IconBadge icon={Hammer} tone="sage" size="md" />
-            <h3 className="font-display text-base font-bold text-ink">
+            <h3 className="text-[18px] leading-[1.25] text-[#0c0a08]">
               2. Capital Budgeting: Upgrade Kamar ke VIP/AC
             </h3>
           </div>
@@ -440,8 +463,8 @@ export default function SimulatorPage() {
         </div>
 
         {/* SKENARIO 3: Stress-Test Arus Kas 6 Bulan + AreaChart */}
-        <div className="group rounded-2xl border border-slate-200/75 bg-white p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)] lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
+        <div className="rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6 lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e7eb] pb-4">
             <div className="flex items-center gap-3">
               <IconBadge
                 icon={ShieldAlert}
@@ -449,15 +472,15 @@ export default function SimulatorPage() {
                 size="md"
                 ping={cOut.hasCashShortfall}
               />
-              <h3 className="font-display text-base font-bold text-ink">
+              <h3 className="text-[18px] leading-[1.25] text-[#0c0a08]">
                 3. Stress-Test Arus Kas 6 Bulan &amp; Cash Runway
               </h3>
             </div>
             <span
-              className={`rounded border px-2.5 py-1 font-mono text-[11px] font-bold ${
+              className={`rounded-[6px] px-2.5 py-1 text-[10px] uppercase tracking-[0.018em] ${
                 cOut.hasCashShortfall
-                  ? 'border-terracotta-border bg-terracotta-soft text-terracotta'
-                  : 'border-emerald-border bg-emerald-soft text-emerald-forest'
+                  ? 'bg-[#1a1919] text-[#ffffff]'
+                  : 'bg-[#e4f222] text-[#0c0a08]'
               }`}
             >
               RUNWAY: {cOut.cashRunwayLabel}
@@ -506,26 +529,26 @@ export default function SimulatorPage() {
             </div>
           </div>
 
-          <div className="mt-4 h-52 w-full rounded border border-hairline bg-white p-3">
+          <div className="mt-4 h-52 w-full rounded-[12px] border border-[#e5e7eb] bg-[#ffffff] p-3">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={cProj} margin={{ top: 8, right: 14, left: 8, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E0D8" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                 <XAxis
                   dataKey="label"
-                  tick={{ fontSize: 11, fontFamily: 'JetBrains Mono' }}
+                  tick={{ fontSize: 11, fontFamily: 'Inter', fill: '#6d6c6b' }}
                 />
                 <YAxis
                   tickFormatter={(v) => `${Math.round(v / 1000000)}Jt`}
-                  tick={{ fontSize: 11, fontFamily: 'JetBrains Mono' }}
+                  tick={{ fontSize: 11, fontFamily: 'Inter', fill: '#6d6c6b' }}
                 />
                 <Tooltip formatter={(val) => [formatRp(val), 'Proyeksi Saldo Kas']} />
-                <ReferenceLine y={0} stroke="#C2410C" strokeDasharray="4 4" />
+                <ReferenceLine y={0} stroke="#0c0a08" strokeDasharray="4 4" />
                 <Area
                   type="monotone"
                   dataKey="endingCash"
-                  stroke="#0F5132"
-                  fill="#ECF4F0"
-                  strokeWidth={2.5}
+                  stroke="#0c0a08"
+                  fill="#f4f2f0"
+                  strokeWidth={2}
                 />
               </AreaChart>
             </ResponsiveContainer>

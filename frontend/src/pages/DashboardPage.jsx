@@ -7,12 +7,10 @@ import {
   Wrench,
   ShieldCheck,
   Info,
-  ArrowUpRight,
-  Sparkles,
+  Building2,
   Gauge,
   BellRing,
-  Building2,
-  SlidersHorizontal,
+  Plus,
 } from 'lucide-react';
 import { useKost } from '../context/KostContext';
 import CashAllocationPanel from '../components/CashAllocationPanel';
@@ -24,11 +22,11 @@ export default function DashboardPage({ onNavigate }) {
 
   if (isInitialLoading || !dashboard) {
     return (
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {[1, 2, 3, 4].map((i) => (
           <div
             key={i}
-            className="h-32 animate-pulse rounded-2xl border border-slate-200/75 bg-white p-5 shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
+            className="h-32 animate-pulse rounded-[16px] border border-[#e5e7eb] bg-[#d3d3d3]/30 p-6"
           />
         ))}
       </div>
@@ -37,10 +35,20 @@ export default function DashboardPage({ onNavigate }) {
 
   const { kostIndex, kpis, decisionAlerts } = dashboard;
   const components = kostIndex.components;
+  const isEmptyState = (kpis.totalRooms || 0) === 0;
   const hasOverdue = (kpis.overdueRoomsCount || 0) > 0;
   const hasVampireRoom = Boolean(
     kpis.highestMaintenanceRoom && kpis.highestMaintenanceRoom.maintenanceToRatePercent > 30
   );
+
+  const kpi4Value = hasOverdue
+    ? `${kpis.overdueRoomsCount} Kamar`
+    : kpis.highestMaintenanceRoom
+    ? `${kpis.highestMaintenanceRoom.roomNumber} (${kpis.highestMaintenanceRoom.maintenanceToRatePercent}%)`
+    : 'Rp 0';
+
+  const kpi4Label = hasOverdue ? 'Tunggakan Aktif' : 'Maintenance Tertinggi';
+  const kpi4Tone = hasOverdue || hasVampireRoom ? 'danger' : 'analytics';
 
   const bars = [
     {
@@ -50,7 +58,6 @@ export default function DashboardPage({ onNavigate }) {
       weighted: components.occupancy.weightedScore,
       detail: components.occupancy.detail,
       warn: components.occupancy.rawScore < 70,
-      barColor: components.occupancy.rawScore < 70 ? 'bg-rose-500' : 'bg-sky-500',
     },
     {
       label: 'Ketepatan Bayar',
@@ -59,7 +66,6 @@ export default function DashboardPage({ onNavigate }) {
       weighted: components.paymentTimeliness.weightedScore,
       detail: components.paymentTimeliness.detail,
       warn: components.paymentTimeliness.rawScore < 85,
-      barColor: components.paymentTimeliness.rawScore < 85 ? 'bg-amber-500' : 'bg-[#00AB6B]',
     },
     {
       label: 'Efisiensi Operasional',
@@ -68,7 +74,6 @@ export default function DashboardPage({ onNavigate }) {
       weighted: components.operationalEfficiency.weightedScore,
       detail: components.operationalEfficiency.detail,
       warn: components.operationalEfficiency.rawScore < 65,
-      barColor: components.operationalEfficiency.rawScore < 65 ? 'bg-rose-500' : 'bg-[#00AB6B]',
     },
     {
       label: 'Rasio Maintenance',
@@ -77,325 +82,254 @@ export default function DashboardPage({ onNavigate }) {
       weighted: components.maintenanceRatio.weightedScore,
       detail: components.maintenanceRatio.detail,
       warn: components.maintenanceRatio.rawScore < 75,
-      barColor: components.maintenanceRatio.rawScore < 75 ? 'bg-rose-500' : 'bg-indigo-500',
     },
   ];
 
   return (
     <div className="space-y-6">
-      {/* ====================================================================
-          BANNER SAMBUTAN DASHBOARD (Mint Tint #E8F8F2 — Gaya Bibit)
-         ==================================================================== */}
-      <section className="rounded-2xl border border-[#C8EFE0] bg-[#E8F8F2] p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="group flex items-start gap-4">
-            <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-[#00AB6B] shadow-sm transition-transform duration-200 group-hover:scale-105">
-              <Sparkles strokeWidth={2.2} className="h-6 w-6" />
-            </span>
-            <div>
-              <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#008754]">
-                RINGKASAN PORTOFOLIO KOS • KELOLAKOSTT
-              </span>
-              <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-slate-800">
-                Selamat Datang, {kostProfile?.ownerName || 'Pemilik Kos'} —{' '}
-                <span className="text-[#008754]">
-                  {kostProfile?.kostName || 'Rumah Kos Sejahtera'}
-                </span>
-              </h1>
-              <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
-                {kostProfile?.kostAddress || 'Jl. Merdeka No. 10'} •{' '}
-                <span className="font-mono font-semibold text-slate-800 tabular-nums">
-                  {kpis.occupiedRooms}/{kpis.totalRooms} kamar terisi ({kpis.occupancyRatePercent}%)
-                </span>{' '}
-                •{' '}
-                {hasOverdue ? (
-                  <strong className="text-rose-600">
-                    {kpis.overdueRoomsCount} kamar perlu tindak lanjut penagihan hari ini.
-                  </strong>
-                ) : (
-                  <strong className="text-[#008754]">
-                    Seluruh tagihan kamar terisi dalam status sehat &amp; lunas.
-                  </strong>
-                )}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => onNavigate('operations')}
-              className="group relative inline-flex items-center gap-2 rounded-xl bg-[#00AB6B] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#00945C] active:scale-95"
-            >
-              <Building2
-                strokeWidth={2.2}
-                className="h-4 w-4 text-white transition-transform duration-200 group-hover:scale-110"
-              />
-              <span>Kelola Kamar &amp; Tagihan</span>
-              {hasOverdue && (
-                <span className="relative flex h-2.5 w-2.5">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-300 opacity-85" />
-                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500 ring-1 ring-white" />
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigate('simulator')}
-              className="group inline-flex items-center gap-2 rounded-xl border border-slate-200/80 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:border-[#00AB6B]/40 hover:text-[#008754] active:scale-95"
-            >
-              <SlidersHorizontal
-                strokeWidth={2.2}
-                className="h-4 w-4 text-amber-500 transition-transform duration-200 group-hover:scale-110"
-              />
-              <span>Simulasi What-If</span>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* ====================================================================
-          KPI CARDS STRIP (Crisp White Portfolio Cards + Soft-Filled Squircle Icons)
-         ==================================================================== */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="group rounded-2xl border border-slate-200/75 bg-white p-5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] transition-all duration-200 hover:border-slate-300/80">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Tingkat Okupansi
-              </span>
-              <p className="mt-2 font-mono text-2xl font-bold text-slate-800 tabular-nums">
-                {kpis.occupancyRatePercent}%
-              </p>
-            </div>
-            <IconBadge icon={Home} tone="property" size="md" />
-          </div>
-          <p className="mt-2 font-mono text-xs text-slate-500 tabular-nums">
-            {kpis.occupiedRooms} terisi • {kpis.availableRooms} kosong ({kpis.totalRooms} unit)
+      {/* Header Ringkas Dashboard + 1 Primary Highlighter CTA */}
+      <section className="flex flex-col items-start justify-between gap-4 rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6 sm:flex-row sm:items-center">
+        <div className="text-left">
+          <p className="ramp-caption text-[#6d6c6b]">RINGKASAN PORTOFOLIO KOS</p>
+          <h1 className="mt-0.5 text-[28px] leading-[1.14] text-[#0c0a08]">
+            {kostProfile?.kostName || 'Rumah Kos Sejahtera'}
+          </h1>
+          <p className="mt-1.5 text-[14px] text-[#6d6c6b]">
+            {kostProfile?.ownerName || 'Pemilik Kos'} · {kostProfile?.kostAddress || 'Jl. Merdeka No. 10'}
           </p>
         </div>
 
-        <div className="group rounded-2xl border border-slate-200/75 bg-white p-5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] transition-all duration-200 hover:border-slate-300/80">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Saldo Kas Aktual (101)
-              </span>
-              <p className="mt-2 font-mono text-2xl font-bold text-slate-800 tabular-nums">
-                {formatRp(kpis.cashBalance)}
-              </p>
-            </div>
-            <IconBadge icon={Wallet} tone="finance" size="md" />
-          </div>
-          <p className="mt-2 font-mono text-xs text-slate-500 tabular-nums">
-            Liabilitas 201+202: {formatRp(kpis.depositLiabilityBalance + kpis.deferredRevenueBalance)}
-          </p>
-        </div>
-
-        <div className="group rounded-2xl border border-slate-200/75 bg-white p-5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] transition-all duration-200 hover:border-slate-300/80">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Laba Bersih Berjalan
-              </span>
-              <p
-                className={`mt-2 font-mono text-2xl font-bold tabular-nums ${
-                  kpis.netIncome >= 0 ? 'text-[#008754]' : 'text-rose-600'
-                }`}
-              >
-                {formatRp(kpis.netIncome, true)}
-              </p>
-            </div>
-            <IconBadge
-              icon={TrendingUp}
-              tone={kpis.netIncome >= 0 ? 'finance' : 'danger'}
-              size="md"
-            />
-          </div>
-          <p className="mt-2 font-mono text-xs text-slate-500 tabular-nums">
-            Rev {formatRp(kpis.totalRevenue)} • Ops {formatRp(kpis.operatingExpenses)}
-          </p>
-        </div>
-
-        <div className="group rounded-2xl border border-slate-200/75 bg-white p-5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] transition-all duration-200 hover:border-slate-300/80">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Maintenance Tertinggi
-              </span>
-              {kpis.highestMaintenanceRoom ? (
-                <p className="mt-2 font-mono text-2xl font-bold text-rose-600 tabular-nums">
-                  {kpis.highestMaintenanceRoom.roomNumber}{' '}
-                  <span className="text-base">
-                    ({kpis.highestMaintenanceRoom.maintenanceToRatePercent}%)
-                  </span>
-                </p>
-              ) : (
-                <p className="mt-2 font-mono text-xl font-bold text-[#008754] tabular-nums">
-                  Rp 0
-                </p>
-              )}
-            </div>
-            <IconBadge icon={Wrench} tone="danger" size="md" ping={hasVampireRoom} />
-          </div>
-          {kpis.highestMaintenanceRoom ? (
-            <p className="mt-2 font-mono text-xs text-slate-500 tabular-nums">
-              Beban 502: {formatRp(kpis.highestMaintenanceRoom.totalMaintenanceCost)} / tarif{' '}
-              {formatRp(kpis.highestMaintenanceRoom.monthlyRate)}
-            </p>
+        <button
+          type="button"
+          onClick={() =>
+            onNavigate('operations', isEmptyState ? { openAddRoom: true } : undefined)
+          }
+          className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-[6px] bg-[#e4f222] px-5 text-[14px] text-[#0c0a08] transition-colors hover:bg-[#d6e41c]"
+        >
+          {isEmptyState ? (
+            <>
+              <Plus strokeWidth={1.75} className="h-4 w-4" aria-hidden="true" />
+              <span>Tambah Kamar Pertama Anda</span>
+            </>
           ) : (
-            <p className="mt-2 text-xs text-slate-500">Belum ada beban perbaikan kamar.</p>
+            <>
+              <Building2 strokeWidth={1.75} className="h-4 w-4" aria-hidden="true" />
+              <span>Kelola Kamar &amp; Tagihan</span>
+            </>
           )}
-        </div>
+        </button>
       </section>
 
-      {/* Panel Rekomendasi Alokasi Kas Aman (5 Kantong Kas Akrual) & Tarik Prive */}
-      <CashAllocationPanel />
+      {/* 4 Kartu KPI Bersih (Hierarki 1-2-3: Label 10px Uppercase, Angka 24px Tabular, 1 Ikon) */}
+      <section aria-label="Ringkasan KPI Kos" className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <article className="flex items-start justify-between gap-4 rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6">
+          <div className="min-w-0 text-left">
+            <p className="ramp-caption text-[#6d6c6b]">OKUPANSI</p>
+            <p className="mt-2 text-[24px] leading-[1.17] text-[#0c0a08] tabular-nums">
+              {kpis.occupancyRatePercent}%
+            </p>
+          </div>
+          <IconBadge icon={Home} tone="property" size="md" />
+        </article>
 
-      {/* Main Asymmetric Split: KOST-Index Portfolio Breakdown (7 cols) + Owner Decision Center (5 cols) */}
-      <section className="grid gap-5 lg:grid-cols-12">
-        {/* KOST-Index Composite Card (Bibit Portfolio Breakdown Style) */}
-        <div className="group rounded-2xl border border-slate-200/75 bg-white p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)] lg:col-span-7">
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200/75 pb-4">
-            <div className="flex items-center gap-3.5">
-              <IconBadge icon={Gauge} tone="analytics" size="lg" />
+        <article className="flex items-start justify-between gap-4 rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6">
+          <div className="min-w-0 text-left">
+            <p className="ramp-caption text-[#6d6c6b]">SALDO KAS</p>
+            <p className="mt-2 truncate text-[24px] leading-[1.17] text-[#0c0a08] tabular-nums">
+              {formatRp(kpis.cashBalance)}
+            </p>
+          </div>
+          <IconBadge icon={Wallet} tone="finance" size="md" />
+        </article>
+
+        <article className="flex items-start justify-between gap-4 rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6">
+          <div className="min-w-0 text-left">
+            <p className="ramp-caption text-[#6d6c6b]">LABA BERSIH</p>
+            <p className="mt-2 truncate text-[24px] leading-[1.17] text-[#0c0a08] tabular-nums">
+              {formatRp(kpis.netIncome, true)}
+            </p>
+          </div>
+          <IconBadge
+            icon={TrendingUp}
+            tone={kpis.netIncome < 0 ? 'danger' : 'finance'}
+            size="md"
+          />
+        </article>
+
+        <article
+          className={`flex items-start justify-between gap-4 rounded-[16px] border bg-[#ffffff] p-6 ${
+            hasOverdue || hasVampireRoom ? 'border-[#0c0a08]' : 'border-[#e5e7eb]'
+          }`}
+        >
+          <div className="min-w-0 text-left">
+            <p className="ramp-caption text-[#6d6c6b]">{kpi4Label}</p>
+            <p className="mt-2 truncate text-[24px] leading-[1.17] text-[#0c0a08] tabular-nums">
+              {kpi4Value}
+            </p>
+          </div>
+          <IconBadge icon={Wrench} tone={kpi4Tone} size="md" ping={hasOverdue || hasVampireRoom} />
+        </article>
+      </section>
+
+      {/* Left-Aligned Editorial Empty State Saat Data 0 Kamar & Rp 0 */}
+      {isEmptyState ? (
+        <section className="rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6 sm:p-8">
+          <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-4 text-left">
+              <IconBadge icon={Building2} tone="property" size="lg" />
               <div>
-                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-amber-600">
-                  ALGORITMA KESEHATAN BISNIS REAL-TIME
-                </span>
-                <h2 className="mt-0.5 font-display text-xl font-bold text-slate-800">
-                  KOST-Index Composite Score
+                <p className="ramp-caption text-[#6d6c6b]">STATUS BUKU BESAR BERSIH</p>
+                <h2 className="mt-0.5 text-[24px] leading-[1.17] text-[#0c0a08]">
+                  Belum ada kamar terdaftar
                 </h2>
+                <p className="mt-2 max-w-xl text-[14px] leading-[1.5] text-[#6d6c6b]">
+                  Pembukuan {kostProfile?.kostName || 'kos Anda'} saat ini berada di Rp 0.
+                  Tambahkan kamar pertama untuk mulai mencatat penghuni, tagihan bulanan, dan
+                  alokasi 5 kantong kas.
+                </p>
               </div>
             </div>
 
-            <div className="flex items-baseline gap-1.5 rounded-2xl bg-[#E8F8F2] px-4 py-2">
-              <span className="font-mono text-3xl font-bold text-[#008754] tabular-nums">
-                {kostIndex.score}
-              </span>
-              <span className="font-mono text-xs font-semibold text-[#00AB6B]">/ 100</span>
-            </div>
-          </div>
-
-          <div className="mt-4 rounded-xl border border-slate-200/75 bg-[#F8FAFC] px-4 py-2.5 font-mono text-[11.5px] text-slate-600">
-            {kostIndex.formula}
-          </div>
-
-          <div className="mt-5 space-y-4">
-            {bars.map((item) => (
-              <div key={item.label}>
-                <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2 text-xs">
-                  <div>
-                    <span className="font-semibold text-slate-800">{item.label}</span>{' '}
-                    <span className="font-mono text-slate-500">({item.weight})</span>
-                  </div>
-                  <div className="font-mono font-semibold tabular-nums">
-                    <span className={item.warn ? 'text-rose-600' : 'text-slate-800'}>
-                      {item.raw} / 100
-                    </span>
-                    <span className="text-slate-400"> • +{item.weighted}</span>
-                  </div>
-                </div>
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-                  <div
-                    className={`h-full rounded-full transition-all duration-300 ${item.barColor}`}
-                    style={{ width: `${Math.min(100, Math.max(0, item.raw))}%` }}
-                  />
-                </div>
-                <p className="mt-1 font-mono text-[11px] text-slate-500 tabular-nums">{item.detail}</p>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/75 pt-4">
-            <div className="inline-flex items-center gap-2 rounded-full bg-[#E8F8F2] px-3 py-1 text-xs">
-              <ShieldCheck strokeWidth={2.2} className="h-4 w-4 text-[#00AB6B]" />
-              <span className="font-mono font-bold text-[#008754]">
-                STATUS: {kostIndex.grade}
-              </span>
-            </div>
             <button
               type="button"
-              onClick={() => onNavigate('simulator')}
-              className="group inline-flex items-center gap-1.5 rounded-xl bg-[#E8F8F2] px-3.5 py-2 font-mono text-xs font-bold text-[#008754] transition-all duration-200 hover:bg-[#00AB6B] hover:text-white active:scale-95"
+              onClick={() => onNavigate('operations', { openAddRoom: true })}
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-[6px] border border-[#0c0a08] bg-transparent px-4 text-[14px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0]"
             >
-              <span>Uji Skenario di Lab Simulator</span>
-              <ArrowUpRight
-                strokeWidth={2.2}
-                className="h-3.5 w-3.5 transition-transform duration-200 group-hover:scale-110"
-              />
+              <Plus strokeWidth={1.75} className="h-4 w-4" aria-hidden="true" />
+              <span>+ Tambah Kamar Pertama Anda</span>
             </button>
           </div>
-        </div>
+        </section>
+      ) : (
+        <>
+          {/* Panel 5 Kantong Kas Akrual */}
+          <CashAllocationPanel />
 
-        {/* Owner Decision Center Alerts */}
-        <div className="group flex flex-col rounded-2xl border border-slate-200/75 bg-white p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)] lg:col-span-5">
-          <div className="flex items-center gap-3.5 border-b border-slate-200/75 pb-4">
-            <IconBadge
-              icon={BellRing}
-              tone={hasOverdue ? 'danger' : 'property'}
-              size="lg"
-              ping={hasOverdue}
-            />
-            <div>
-              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                OWNER DECISION CENTER
-              </span>
-              <h2 className="mt-0.5 font-display text-xl font-bold text-slate-800">
-                Rekomendasi Tindakan ({decisionAlerts.length})
-              </h2>
-            </div>
-          </div>
+          {/* KOST-Index + Rekomendasi Tindakan */}
+          <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* KOST-Index Composite Card */}
+            <div className="rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6 lg:col-span-7">
+              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#e5e7eb] pb-4">
+                <div className="flex items-center gap-3 text-left">
+                  <IconBadge icon={Gauge} tone="analytics" size="md" />
+                  <div>
+                    <p className="ramp-caption text-[#6d6c6b]">INDEKS KESEHATAN BISNIS</p>
+                    <h2 className="text-[20px] leading-[1.3] text-[#0c0a08]">
+                      Skor KOST-Index
+                    </h2>
+                  </div>
+                </div>
 
-          <div className="mt-4 flex-1 space-y-3">
-            {decisionAlerts.length === 0 ? (
-              <div className="rounded-xl bg-[#E8F8F2] p-4 text-xs font-medium text-[#008754]">
-                Seluruh indikator operasional berada dalam ambang optimal.
+                <div className="flex items-baseline gap-1 rounded-[6px] bg-[#1a1919] px-3.5 py-2 text-[#ffffff] tabular-nums">
+                  <span className="text-[24px] leading-[1] text-[#e4f222]">{kostIndex.score}</span>
+                  <span className="text-[12px] text-[#6d6c6b]">/ 100</span>
+                </div>
               </div>
-            ) : (
-              decisionAlerts.map((alert) => {
-                const isHigh = alert.severity === 'HIGH';
-                const isOpp = alert.severity === 'OPPORTUNITY';
-                const isMed = alert.severity === 'MEDIUM';
 
-                const cardClasses = isHigh
-                  ? 'border-rose-200/80 border-l-4 border-l-rose-500 bg-rose-50/60'
-                  : isOpp
-                  ? 'border-[#C8EFE0] border-l-4 border-l-[#00AB6B] bg-[#E8F8F2]/70'
-                  : isMed
-                  ? 'border-amber-200/80 border-l-4 border-l-amber-500 bg-amber-50/60'
-                  : 'border-slate-200/80 border-l-4 border-l-sky-500 bg-[#F8FAFC]';
-
-                return (
-                  <article
-                    key={alert.id}
-                    className={`rounded-xl border p-3.5 transition-all duration-200 ${cardClasses}`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-slate-700">
-                        [{alert.severity}] {alert.category}
+              <div className="mt-6 space-y-5">
+                {bars.map((item) => (
+                  <div key={item.label}>
+                    <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2 text-[13px]">
+                      <span className="text-[#0c0a08]">
+                        {item.label} <span className="text-[#6d6c6b]">({item.weight})</span>
                       </span>
-                      {isHigh ? (
-                        <AlertTriangle strokeWidth={2.2} className="h-4 w-4 shrink-0 text-rose-500" />
-                      ) : (
-                        <Info strokeWidth={2.2} className="h-4 w-4 shrink-0 text-slate-500" />
-                      )}
+                      <span className="tabular-nums">
+                        <span className="text-[#0c0a08]">{item.raw}/100</span>
+                        <span className="text-[#6d6c6b]"> · +{item.weighted}</span>
+                      </span>
                     </div>
-                    <h3 className="mt-1 text-sm font-bold text-slate-800">{alert.title}</h3>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                      {alert.message}
-                    </p>
-                    <p className="mt-2 border-t border-slate-200/80 pt-2 text-xs font-semibold text-slate-800">
-                      Aksi: {alert.recommendedAction}
-                    </p>
-                  </article>
-                );
-              })
-            )}
-          </div>
-        </div>
-      </section>
+                    <div className="h-2 w-full overflow-hidden rounded-[6px] bg-[#f4f2f0]">
+                      <div
+                        className={`h-full rounded-[6px] transition-all duration-300 ${
+                          item.warn ? 'bg-[#6d6c6b]' : 'bg-[#1a1919]'
+                        }`}
+                        style={{ width: `${Math.min(100, Math.max(0, item.raw))}%` }}
+                      />
+                    </div>
+                    <p className="mt-1.5 text-[12px] text-[#6d6c6b] tabular-nums">{item.detail}</p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#e5e7eb] pt-4">
+                <span className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#f4f2f0] px-2.5 py-1 text-[12px] text-[#0c0a08]">
+                  <ShieldCheck strokeWidth={1.75} className="h-4 w-4 text-[#0c0a08]" aria-hidden="true" />
+                  Status: {kostIndex.grade}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('simulator')}
+                  className="inline-flex min-h-[44px] items-center rounded-[6px] border border-[#0c0a08] bg-transparent px-4 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0]"
+                >
+                  Buka Lab Simulator
+                </button>
+              </div>
+            </div>
+
+            {/* Owner Decision Center Alerts */}
+            <div className="flex flex-col rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6 lg:col-span-5">
+              <div className="flex items-center gap-3 border-b border-[#e5e7eb] pb-4 text-left">
+                <IconBadge
+                  icon={BellRing}
+                  tone={hasOverdue ? 'danger' : 'property'}
+                  size="md"
+                />
+                <div>
+                  <p className="ramp-caption text-[#6d6c6b]">OWNER DECISION CENTER</p>
+                  <h2 className="text-[20px] leading-[1.3] text-[#0c0a08]">
+                    Rekomendasi Tindakan ({decisionAlerts.length})
+                  </h2>
+                </div>
+              </div>
+
+              <div className="mt-5 flex-1 space-y-4">
+                {decisionAlerts.length === 0 ? (
+                  <div className="rounded-[12px] bg-[#f4f2f0] p-4 text-[14px] text-[#0c0a08]">
+                    Seluruh indikator operasional berada dalam batas aman.
+                  </div>
+                ) : (
+                  decisionAlerts.map((alert) => {
+                    const isHigh = alert.severity === 'HIGH';
+                    return (
+                      <article
+                        key={alert.id}
+                        className={`rounded-[12px] border p-4 text-left ${
+                          isHigh
+                            ? 'border-[#0c0a08] bg-[#f4f2f0]'
+                            : 'border-[#e5e7eb] bg-[#f4f2f0]/60'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="text-[14px] leading-snug text-[#0c0a08]">{alert.title}</h3>
+                          {isHigh ? (
+                            <AlertTriangle
+                              strokeWidth={1.75}
+                              className="mt-0.5 h-4 w-4 shrink-0 text-[#0c0a08]"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Info
+                              strokeWidth={1.75}
+                              className="mt-0.5 h-4 w-4 shrink-0 text-[#6d6c6b]"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </div>
+                        <p className="mt-1.5 text-[13px] leading-relaxed text-[#6d6c6b]">
+                          {alert.message}
+                        </p>
+                        <p className="mt-2.5 border-t border-[#e5e7eb] pt-2.5 text-[13px] text-[#0c0a08]">
+                          Saran: {alert.recommendedAction}
+                        </p>
+                      </article>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          </section>
+        </>
+      )}
     </div>
   );
 }

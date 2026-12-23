@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   X,
   Printer,
@@ -16,6 +16,14 @@ export default function CheckoutHandoverPrintModal({ entry, onClose }) {
   const { kostProfile } = useKost();
   const profile = kostProfile || DEFAULT_KOST_PROFILE;
 
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   if (!entry) return null;
 
   const isPreview = Boolean(entry.isPreview);
@@ -29,43 +37,43 @@ export default function CheckoutHandoverPrintModal({ entry, onClose }) {
 
   const statusTone =
     entry.refundStatus === 'Sudah Ditransfer' || entry.refundStatus === 'Selesai / Nihil'
-      ? 'border-emerald-border bg-emerald-soft text-emerald-forest'
-      : 'border-amber-300 bg-amber-50 text-amber-800';
+      ? 'border-[#e5e7eb] bg-[#f4f2f0] text-[#0c0a08]'
+      : 'border-[#0c0a08] bg-[#e4f222] text-[#0c0a08]';
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-ink/60 p-4 print:static print:block print:bg-white print:p-0"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#0c0a08]/55 p-4 print:static print:block print:bg-white print:p-0"
       role="dialog"
       aria-modal="true"
       aria-labelledby="handoverPrintTitle"
     >
-      <div className="my-auto w-full max-w-2xl overflow-hidden rounded-lg border border-ink bg-white print:max-w-none print:rounded-none print:border-0">
+      <div className="my-auto w-full max-w-2xl overflow-hidden rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] print:max-w-none print:rounded-none print:border-0">
         {/* Action Bar (Hidden on Print) */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-alabaster px-5 py-3.5 print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e7eb] bg-[#f4f2f0] px-5 py-3.5 print:hidden">
           <div className="flex items-center gap-2">
-            <FileCheck2 className="h-4 w-4 text-emerald-forest" />
-            <span id="handoverPrintTitle" className="font-mono text-xs font-bold uppercase text-ink">
+            <FileCheck2 className="h-4 w-4 text-[#0c0a08]" aria-hidden="true" />
+            <span id="handoverPrintTitle" className="ramp-caption text-[#0c0a08]">
               {isPreview
                 ? 'PRATINJAU BERITA ACARA CHECKOUT (PDF)'
-                : `BERITA ACARA CHECKOUT — ${entry.handoverNumber || 'BA-CHECKOUT'}`}
+                : `BERITA ACARA CHECKOUT: ${entry.handoverNumber || 'BA-CHECKOUT'}`}
             </span>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded bg-emerald-forest px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-hover"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] bg-[#e4f222] px-4 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#d6e41c]"
             >
-              <Printer className="h-3.5 w-3.5" />
+              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
               Cetak / Simpan PDF
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="rounded border border-hairline-strong bg-white p-1.5 text-ink-secondary hover:text-ink"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-[6px] border border-[#e5e7eb] bg-[#ffffff] text-[#6d6c6b] hover:text-[#0c0a08]"
               aria-label="Tutup pratinjau berita acara"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </div>

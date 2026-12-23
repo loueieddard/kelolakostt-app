@@ -30,7 +30,7 @@ import {
   computeFinancialStatements,
   computeReceivablesAging,
   computeWhatIfSimulation,
-  createSeededState,
+  createEmptyState,
   loadInitialState,
   normalizeCashAllocationRules,
   normalizeKostProfile,
@@ -311,27 +311,31 @@ export function KostProvider({ children }) {
   );
 
   /**
-   * Reset & isi ulang data dummy 10 kamar + saldo awal + variasi jatuh tempo/menunggak + 1 tutup buku (Neraca Seimbang Rp 0)
+   * Reset seluruh data kamar, penghuni, jurnal, kuitansi, dan 14 akun CoA ke Rp 0
+   * saat pemilik membuat profil kos baru. Status bersih tersimpan di localStorage.
    */
-  const seedDummyData = useCallback(() => {
-    setActiveAction('seed');
-    setError(null);
-    try {
-      const freshState = createSeededState();
-      commitState(freshState);
-      showToast(
-        'success',
-        'Data dummy 10 kamar (termasuk variasi jatuh tempo & tunggakan) dimuat ulang — Neraca Seimbang Rp 0.'
-      );
-      return { ok: true };
-    } catch (err) {
-      setError(err.message);
-      showToast('error', err.message);
-      return { ok: false, error: err.message };
-    } finally {
-      setActiveAction(null);
-    }
-  }, [commitState, showToast]);
+  const resetAllToZero = useCallback(
+    (newProfile) => {
+      setActiveAction('reset_zero');
+      setError(null);
+      try {
+        const cleanState = createEmptyState(newProfile);
+        commitState(cleanState);
+        showToast(
+          'success',
+          `Profil kos "${cleanState.kostProfile.kostName}" dimulai dari nol (0 kamar, saldo Rp 0).`
+        );
+        return { ok: true, kostProfile: cleanState.kostProfile };
+      } catch (err) {
+        setError(err.message);
+        showToast('error', err.message);
+        return { ok: false, error: err.message };
+      } finally {
+        setActiveAction(null);
+      }
+    },
+    [commitState, showToast]
+  );
 
   /**
    * Check-In penghuni baru (1 bulan -> 401, >1 bulan -> 202, Deposit -> 201)
@@ -573,7 +577,7 @@ export function KostProvider({ children }) {
       activeAction,
       error,
       toast,
-      seedDummyData,
+      resetAllToZero,
       updateKostProfile,
       addRoom,
       addBulkRooms,
@@ -615,7 +619,7 @@ export function KostProvider({ children }) {
       activeAction,
       error,
       toast,
-      seedDummyData,
+      resetAllToZero,
       updateKostProfile,
       addRoom,
       addBulkRooms,

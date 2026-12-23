@@ -14,12 +14,12 @@ import { useKost } from '../context/KostContext';
 import IconBadge from './IconBadge';
 import { formatRp } from '../utils/formatters';
 
-const HARMONIOUS_POCKET_THEME = {
-  deposit: { barClass: 'bg-slate-600', hex: '#475569' },
-  unearned: { barClass: 'bg-sky-500', hex: '#0EA5E9' },
-  maintenance_asset: { barClass: 'bg-amber-400', hex: '#FBBF24' },
-  tax_reserve: { barClass: 'bg-teal-400', hex: '#2DD4BF' },
-  safe_to_spend: { barClass: 'bg-[#00AB6B]', hex: '#00AB6B' },
+const MONOCHROME_POCKET_THEME = {
+  deposit: { barClass: 'bg-[#0c0a08]', dotClass: 'bg-[#0c0a08]' },
+  unearned: { barClass: 'bg-[#403f3e]', dotClass: 'bg-[#403f3e]' },
+  maintenance_asset: { barClass: 'bg-[#6d6c6b]', dotClass: 'bg-[#6d6c6b]' },
+  tax_reserve: { barClass: 'bg-[#a3a2a1]', dotClass: 'bg-[#a3a2a1]' },
+  safe_to_spend: { barClass: 'bg-[#e4f222]', dotClass: 'bg-[#e4f222]' },
 };
 
 export default function CashAllocationPanel() {
@@ -51,6 +51,17 @@ export default function CashAllocationPanel() {
     });
   }, [cashAllocationRules]);
 
+  useEffect(() => {
+    if (!isPriveModalOpen) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsPriveModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isPriveModalOpen]);
+
   if (!cashAllocation) return null;
 
   const {
@@ -63,7 +74,6 @@ export default function CashAllocationPanel() {
     currentMonthOwnerDraw,
     monthlyOwnerDrawTarget,
     monthlyDrawTargetPercent,
-    rules,
     pockets,
   } = cashAllocation;
 
@@ -74,7 +84,6 @@ export default function CashAllocationPanel() {
   const exceedsSafeLimit = numericDrawAmount > safeToSpend && !exceedsTotalCash;
   const excessOverSafe = Math.max(0, numericDrawAmount - safeToSpend);
 
-  // Proyeksi progres target prive bulan berjalan jika penarikan baru disetujui
   const projectedMonthDraw = currentMonthOwnerDraw + numericDrawAmount;
   const projectedTargetPct =
     monthlyOwnerDrawTarget > 0
@@ -129,98 +138,68 @@ export default function CashAllocationPanel() {
   const projectedProgressBarWidth = Math.min(100, Math.max(0, projectedTargetPct));
 
   return (
-    <section className="rounded-2xl border border-slate-200/75 bg-white p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
+    <section className="rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6">
       {/* Header Row */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200/75 pb-4">
-        <div className="group flex items-start gap-3.5">
+      <div className="flex flex-col justify-between gap-4 border-b border-[#e5e7eb] pb-5 lg:flex-row lg:items-center">
+        <div className="flex items-start gap-3.5 text-left">
           <IconBadge
             icon={Landmark}
             tone={isCashDeficit ? 'danger' : 'finance'}
-            size="lg"
-            ping={isCashDeficit}
+            size="md"
           />
           <div>
-            <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#008754]">
-              PORTOFOLIO ALOKASI KAS AMAN (5 KANTONG KAS AKRUAL) &amp; TARGET PRIVE
-            </div>
-            <h2 className="mt-0.5 font-display text-xl font-bold text-slate-800">
-              Pemisahan Rekening &amp; Batas Aman Tarik Prive
+            <p className="ramp-caption text-[#6d6c6b]">ALOKASI LIKUIDITAS</p>
+            <h2 className="text-[20px] leading-[1.3] text-[#0c0a08]">
+              5 Kantong Alokasi Kas Akrual
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Membagi saldo <span className="font-mono font-semibold text-slate-800">Akun 101 Kas</span>{' '}
-              sebesar <strong className="font-mono text-slate-800 tabular-nums">{formatRp(totalCash)}</strong> ke dalam 5
-              kantong proporsional (Deposit, Sewa di Muka, Perawatan {rules.maintenanceReservePct}%,
-              Pajak {rules.taxReservePct}%, dan Kas Bebas Aman).
+            <p className="mt-1 text-[13px] text-[#6d6c6b]">
+              Total Kas (Akun 101):{' '}
+              <span className="text-[#0c0a08] tabular-nums">{formatRp(totalCash)}</span> · Prive
+              bulan ini:{' '}
+              <span className="text-[#0c0a08] tabular-nums">{formatRp(currentMonthOwnerDraw)}</span>{' '}
+              / {formatRp(monthlyOwnerDrawTarget)}
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="rounded-xl border border-slate-200/75 bg-[#F8FAFC] px-3.5 py-2 font-mono text-xs tabular-nums">
-            <span className="block text-[9.5px] uppercase text-slate-500">
-              Prive Bulan Ini / Target
-            </span>
-            <strong
-              className={
-                monthlyOwnerDrawTarget > 0 && currentMonthOwnerDraw > monthlyOwnerDrawTarget
-                  ? 'text-rose-600'
-                  : 'text-slate-800'
-              }
-            >
-              {formatRp(currentMonthOwnerDraw)}
-            </strong>{' '}
-            <span className="text-[10.5px] text-slate-400">
-              / {formatRp(monthlyOwnerDrawTarget)}
-            </span>
-          </div>
-
           <button
             type="button"
             onClick={() => setIsRulesOpen((v) => !v)}
-            className="group inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-[#F8FAFC] px-3.5 py-2.5 font-mono text-[11px] font-semibold text-slate-700 transition-all duration-200 hover:border-[#00AB6B]/40 hover:bg-[#E8F8F2] hover:text-[#008754] active:scale-95"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-[6px] border border-[#e5e7eb] bg-[#ffffff] px-3.5 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0]"
           >
-            <Settings2
-              strokeWidth={2.2}
-              className="h-3.5 w-3.5 text-sky-600 transition-transform duration-200 group-hover:scale-110"
-            />
-            Atur Persentase &amp; Target Prive
+            <Settings2 strokeWidth={1.75} className="h-4 w-4 text-[#6d6c6b]" aria-hidden="true" />
+            <span>Atur Persentase</span>
           </button>
 
           <button
             type="button"
             onClick={openPriveModal}
-            className="group inline-flex items-center gap-1.5 rounded-xl bg-[#00AB6B] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#00945C] active:scale-95"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-[6px] border border-[#0c0a08] bg-transparent px-4 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0]"
           >
-            <ArrowDownRight
-              strokeWidth={2.2}
-              className="h-4 w-4 text-white transition-transform duration-200 group-hover:scale-110"
-            />
-            Catat Tarik Prive (Pribadi)
+            <ArrowDownRight strokeWidth={1.75} className="h-4 w-4" aria-hidden="true" />
+            <span>Catat Tarik Prive</span>
           </button>
         </div>
       </div>
 
-      {/* Collapsible Settings Bar: Atur Persentase Cadangan & Target Prive Bulanan */}
+      {/* Collapsible Rules Form */}
       {isRulesOpen && (
         <form
           onSubmit={handleSaveRules}
-          className="mt-4 rounded-xl border border-[#C8EFE0] bg-[#E8F8F2]/60 p-4 text-xs"
+          className="mt-5 rounded-[12px] bg-[#f4f2f0] p-5 text-[13px]"
         >
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-forest">
-              PENGATURAN PERSENTASE CADANGAN OTOMATIS &amp; TARGET PRIVE BULANAN
-            </span>
-            <span className="font-mono text-[10.5px] text-ink-secondary">
-              Basis Persentase: Pendapatan Sewa Diakui (Akun 401)
-            </span>
-          </div>
+          <p className="ramp-caption text-[#6d6c6b]">
+            PENGATURAN CADANGAN OTOMATIS &amp; TARGET PRIVE BULANAN
+          </p>
 
-          <div className="grid gap-3 sm:grid-cols-4">
+          <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <label className="mb-1 block font-mono text-[10px] font-bold uppercase text-ink-secondary">
+              <label htmlFor="maintPctInput" className="mb-1.5 block text-[12px] text-[#6d6c6b]">
                 Cadangan Perawatan (%)
               </label>
               <input
+                id="maintPctInput"
                 type="number"
                 min={0}
                 max={50}
@@ -230,15 +209,16 @@ export default function CashAllocationPanel() {
                 onChange={(e) =>
                   setRulesForm((f) => ({ ...f, maintenanceReservePct: e.target.value }))
                 }
-                className="w-full rounded border border-hairline-strong bg-white px-3 py-1.5 font-mono text-xs font-bold text-ink tabular-nums focus:border-emerald-forest focus:outline-none"
+                className="min-h-[44px] w-full rounded-[10px] border border-[#d3d3d3] bg-[#ffffff] px-3 text-[14px] text-[#0c0a08] tabular-nums focus:border-[#0c0a08] focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="mb-1 block font-mono text-[10px] font-bold uppercase text-ink-secondary">
+              <label htmlFor="taxPctInput" className="mb-1.5 block text-[12px] text-[#6d6c6b]">
                 Cadangan Pajak UMKM (%)
               </label>
               <input
+                id="taxPctInput"
                 type="number"
                 min={0}
                 max={30}
@@ -246,15 +226,16 @@ export default function CashAllocationPanel() {
                 required
                 value={rulesForm.taxReservePct}
                 onChange={(e) => setRulesForm((f) => ({ ...f, taxReservePct: e.target.value }))}
-                className="w-full rounded border border-hairline-strong bg-white px-3 py-1.5 font-mono text-xs font-bold text-ink tabular-nums focus:border-emerald-forest focus:outline-none"
+                className="min-h-[44px] w-full rounded-[10px] border border-[#d3d3d3] bg-[#ffffff] px-3 text-[14px] text-[#0c0a08] tabular-nums focus:border-[#0c0a08] focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="mb-1 block font-mono text-[10px] font-bold uppercase text-ink-secondary">
+              <label htmlFor="priveTargetInput" className="mb-1.5 block text-[12px] text-[#6d6c6b]">
                 Target Prive Bulanan (Rp)
               </label>
               <input
+                id="priveTargetInput"
                 type="number"
                 min={0}
                 step={1}
@@ -263,7 +244,7 @@ export default function CashAllocationPanel() {
                 onChange={(e) =>
                   setRulesForm((f) => ({ ...f, monthlyOwnerDrawTarget: e.target.value }))
                 }
-                className="w-full rounded border border-hairline-strong bg-white px-3 py-1.5 font-mono text-xs font-bold text-ink tabular-nums focus:border-emerald-forest focus:outline-none"
+                className="min-h-[44px] w-full rounded-[10px] border border-[#d3d3d3] bg-[#ffffff] px-3 text-[14px] text-[#0c0a08] tabular-nums focus:border-[#0c0a08] focus:outline-none"
               />
             </div>
 
@@ -271,274 +252,221 @@ export default function CashAllocationPanel() {
               <button
                 type="button"
                 onClick={() => setIsRulesOpen(false)}
-                className="rounded border border-hairline-strong bg-white px-3 py-1.5 text-xs font-semibold text-ink-secondary hover:text-ink"
+                className="inline-flex min-h-[44px] items-center rounded-[6px] border border-[#0c0a08] bg-transparent px-3.5 text-[13px] text-[#0c0a08] hover:bg-[#ffffff]"
               >
                 Batal
               </button>
               <button
                 type="submit"
-                className="rounded bg-emerald-forest px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-hover"
+                className="inline-flex min-h-[44px] items-center rounded-[6px] bg-[#e4f222] px-4 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#d6e41c]"
               >
-                Simpan Pengaturan
+                Simpan
               </button>
             </div>
           </div>
         </form>
       )}
 
-      {/* Red Deficit Liquidity Warning Banner (if isCashDeficit === true) */}
+      {/* Deficit Liquidity Warning Banner */}
       {isCashDeficit && (
         <div
           role="alert"
-          className="mt-4 flex items-start gap-3 rounded-md border border-terracotta-border border-l-4 border-l-terracotta bg-terracotta-soft p-4"
+          className="mt-5 flex items-start gap-3 rounded-[12px] border border-[#0c0a08] bg-[#1a1919] p-4 text-[13px] text-[#ffffff]"
         >
-          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-terracotta" />
-          <div className="text-xs leading-relaxed text-ink">
-            <p className="font-display text-sm font-bold text-terracotta">
-              Peringatan Defisit Likuiditas: Dana Titipan / Cadangan Terpakai{' '}
-              <span className="font-mono">{formatRp(deficitAmount)}</span>
+          <AlertTriangle
+            className="mt-0.5 h-4 w-4 shrink-0 text-[#e4f222]"
+            aria-hidden="true"
+          />
+          <div>
+            <p className="text-[14px] text-[#e4f222]">
+              Peringatan Defisit Likuiditas: Kekurangan {formatRp(deficitAmount)}
             </p>
-            <p className="mt-1 text-ink-secondary">
-              Total Kas Anda saat ini (
-              <span className="font-mono font-semibold">{formatRp(totalCash)}</span>) lebih rendah
-              dibanding total kewajiban &amp; 4 pos cadangan wajib (
-              <span className="font-mono font-semibold">{formatRp(totalReserved)}</span>). Tunda
-              penarikan pribadi (Prive) dan tutup selisih{' '}
-              <strong className="font-mono text-terracotta">{formatRp(deficitAmount)}</strong> dari
-              penerimaan sewa bulan berikutnya agar dana deposit penghuni tetap aman.
+            <p className="mt-1 leading-relaxed text-[#ffffff]/85">
+              Saldo Kas ({formatRp(totalCash)}) lebih kecil dibanding kewajiban &amp; 4 pos cadangan
+              wajib ({formatRp(totalReserved)}). Tunda penarikan pribadi hingga kas mencukupi.
             </p>
           </div>
         </div>
       )}
 
-      {/* Stacked Progress Bar Visualization (5 Pockets) */}
-      <div className="mt-5">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] tabular-nums">
-          <span className="font-semibold text-ink-secondary">
-            PROPORSI ALOKASI 5 KANTONG KAS ({formatRp(totalCash)}) • Akumulasi Prive 302:{' '}
-            {formatRp(ownerDrawsTotal)}
+      {/* Monochrome Stacked Progress Bar */}
+      <div className="mt-6">
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-[13px] tabular-nums">
+          <span className="text-[#6d6c6b]">
+            Akumulasi Prive (302):{' '}
+            <span className="text-[#0c0a08]">{formatRp(ownerDrawsTotal)}</span>
           </span>
-          <span
-            className={
-              isCashDeficit ? 'font-bold text-terracotta' : 'font-bold text-emerald-forest'
-            }
-          >
+          <span className="inline-flex items-center gap-2 rounded-[6px] bg-[#f4f2f0] px-2.5 py-1 text-[12px] text-[#0c0a08]">
+            <span
+              className={`h-2 w-2 rounded-[2px] ${
+                isCashDeficit ? 'bg-[#0c0a08]' : 'border border-[#0c0a08]/30 bg-[#e4f222]'
+              }`}
+              aria-hidden="true"
+            />
             {isCashDeficit
-              ? `Kas Bebas (Pos 5): Rp 0 (Defisit ${formatRp(deficitAmount)})`
-              : `Kas Bebas Aman (Pos 5): ${formatRp(safeToSpend)} (${safePocket?.percentOfCash ?? 0}%)`}
+              ? `Kas Bebas Aman: Rp 0 (Defisit ${formatRp(deficitAmount)})`
+              : `Kas Bebas Aman: ${formatRp(safeToSpend)} (${safePocket?.percentOfCash ?? 0}%)`}
           </span>
         </div>
 
         <div
-          className="flex h-3.5 w-full overflow-hidden rounded-full bg-slate-100"
-          aria-label="Stacked Progress Bar 5 Kantong Kas Akrual"
+          className="flex h-3 w-full overflow-hidden rounded-[6px] border border-[#e5e7eb] bg-[#f4f2f0]"
+          aria-label="Proporsi 5 Kantong Kas Akrual"
         >
           {pockets.map((pocket) => {
             if (pocket.barPercent <= 0) return null;
-            const visual = HARMONIOUS_POCKET_THEME[pocket.id];
+            const visual = MONOCHROME_POCKET_THEME[pocket.id];
             return (
               <div
                 key={pocket.id}
                 style={{ width: `${pocket.barPercent}%` }}
-                title={`Pos ${pocket.number}: ${pocket.name} — ${formatRp(pocket.amount)} (${pocket.percentOfCash}%)`}
-                className={`h-full border-r border-white/50 transition-all duration-300 last:border-r-0 ${
-                  visual?.barClass || 'bg-[#00AB6B]'
+                title={`Pos ${pocket.number}: ${pocket.name} (${formatRp(pocket.amount)}, ${pocket.percentOfCash}%)`}
+                className={`h-full border-r border-[#ffffff] transition-all duration-300 last:border-r-0 ${
+                  visual?.barClass || 'bg-[#0c0a08]'
                 }`}
               />
             );
           })}
         </div>
-
-        {/* Legend Strip */}
-        <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1.5 font-mono text-[11px] text-slate-600 tabular-nums">
-          {pockets.map((p) => {
-            const visual = HARMONIOUS_POCKET_THEME[p.id];
-            return (
-              <span key={p.id} className="inline-flex items-center gap-1.5">
-                <i
-                  className={`h-2.5 w-2.5 rounded-full ${visual?.barClass || 'bg-[#00AB6B]'}`}
-                />
-                <span>
-                  P{p.number} {p.name.split(' ').slice(0, 2).join(' ')} ({p.percentOfCash}%)
-                </span>
-              </span>
-            );
-          })}
-        </div>
       </div>
 
-      {/* 5 Pocket Cards Grid */}
-      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      {/* 5 Pocket Cards Grid: Clean Monochrome Wash Cards (12px radius) */}
+      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {pockets.map((pocket) => {
           const isSafePocket = pocket.id === 'safe_to_spend';
-          const visual = HARMONIOUS_POCKET_THEME[pocket.id];
+          const visual = MONOCHROME_POCKET_THEME[pocket.id];
           return (
             <article
               key={pocket.id}
-              className={`flex flex-col justify-between rounded-2xl border p-4 transition-all duration-200 hover:border-slate-300/80 ${
-                isSafePocket && !isCashDeficit
-                  ? 'border-[#C8EFE0] bg-[#E8F8F2]/65'
-                  : isSafePocket && isCashDeficit
-                  ? 'border-rose-200/90 bg-rose-50/60'
-                  : 'border-slate-200/75 bg-[#F8FAFC]'
+              className={`flex flex-col justify-between rounded-[12px] border p-4 text-left ${
+                isSafePocket
+                  ? 'border-[#0c0a08] bg-[#ffffff]'
+                  : 'border-[#e5e7eb] bg-[#f4f2f0]'
               }`}
-              style={{ borderTopWidth: '3px', borderTopColor: visual?.hex || pocket.colorHex }}
             >
               <div>
-                <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-ink-muted">
-                  POS {pocket.number} • {pocket.accountCode}
-                </span>
-
-                <h3 className="mt-1 font-display text-sm font-bold leading-snug text-ink">
-                  {pocket.name}
-                </h3>
-
-                <div className="mt-2 flex items-baseline justify-between gap-1 font-mono tabular-nums">
-                  <strong
-                    className={`text-base font-bold ${
-                      isSafePocket
-                        ? isCashDeficit
-                          ? 'text-terracotta'
-                          : 'text-emerald-forest'
-                        : 'text-ink'
-                    }`}
-                  >
-                    {formatRp(pocket.amount)}
-                  </strong>
-                  <span className="text-[10.5px] font-semibold text-ink-secondary">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="ramp-caption inline-flex items-center gap-1.5 text-[#6d6c6b]">
+                    <span
+                      className={`h-2.5 w-2.5 rounded-[2px] border border-[#0c0a08]/20 ${
+                        visual?.dotClass || 'bg-[#0c0a08]'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    POS {pocket.number}
+                  </span>
+                  <span className="text-[12px] text-[#6d6c6b] tabular-nums">
                     {pocket.percentOfCash}%
                   </span>
                 </div>
 
-                <p className="mt-2 text-[11px] leading-relaxed text-ink-secondary">
-                  {pocket.description}
+                <h3 className="mt-2 text-[14px] leading-snug text-[#0c0a08]">{pocket.name}</h3>
+
+                <p className="mt-2.5 text-[18px] leading-[1.2] text-[#0c0a08] tabular-nums">
+                  {formatRp(pocket.amount)}
                 </p>
               </div>
 
-              <div className="mt-3 border-t border-hairline pt-2">
-                <span className="block font-mono text-[9px] font-bold uppercase tracking-wider text-ink-muted">
-                  SARAN PENYIMPANAN:
-                </span>
-                <p className="mt-0.5 text-[10.5px] font-semibold text-ink">
-                  {pocket.storageAdvice}
-                </p>
-              </div>
+              <p className="mt-3 border-t border-[#e5e7eb] pt-2.5 text-[11px] leading-relaxed text-[#6d6c6b]">
+                {pocket.accountCode}
+              </p>
             </article>
           );
         })}
       </div>
 
-      {/* ====================================================================
-          MODAL "CATAT TARIK PRIVE (PRIBADI)" — Debit 302 Prive / Kredit 101 Kas
-          + Progres Target Prive Bulanan + Guard Konfirmasi Wajib bila > Pos 5
-         ==================================================================== */}
+      {/* Modal "Catat Tarik Prive (Pribadi)" */}
       {isPriveModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/55 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0c0a08]/50 p-4 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
           aria-labelledby="priveModalTitle"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsPriveModalOpen(false);
+          }}
         >
           <form
             onSubmit={handleConfirmDraw}
-            className="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-lg border border-ink bg-white"
+            className="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-[16px] border border-[#e5e7eb] bg-[#ffffff]"
           >
-            <div className="flex items-start justify-between gap-3 border-b border-hairline bg-alabaster px-5 py-4">
-              <div>
-                <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-emerald-forest">
-                  <Wallet className="h-3.5 w-3.5" />
-                  PENARIKAN PRIBADI PEMILIK (AKUN 302)
-                </span>
-                <h3 id="priveModalTitle" className="mt-0.5 font-display text-lg font-bold text-ink">
-                  Catat Tarik Prive (Pribadi)
-                </h3>
+            <div className="flex items-start justify-between gap-3 border-b border-[#e5e7eb] bg-[#f4f2f0] px-6 py-4">
+              <div className="flex items-center gap-3">
+                <IconBadge icon={Wallet} tone="finance" size="md" />
+                <div>
+                  <p className="ramp-caption text-[#6d6c6b]">AKUN 302 PRIVE</p>
+                  <h3 id="priveModalTitle" className="text-[20px] leading-[1.3] text-[#0c0a08]">
+                    Catat Tarik Prive
+                  </h3>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsPriveModalOpen(false)}
-                className="rounded border border-hairline-strong bg-white p-1.5 text-ink-secondary hover:text-ink"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-[6px] border border-[#e5e7eb] bg-[#ffffff] text-[#6d6c6b] hover:bg-[#f4f2f0] hover:text-[#0c0a08]"
                 aria-label="Tutup modal prive"
               >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="flex-1 space-y-4 overflow-y-auto p-5">
+            <div className="flex-1 space-y-4 overflow-y-auto p-6">
               {/* Progres Target Prive Bulan Berjalan */}
-              <div className="rounded border border-hairline bg-alabaster p-3 text-xs">
-                <div className="flex items-center justify-between gap-2 font-mono text-[10.5px] tabular-nums">
-                  <span className="inline-flex items-center gap-1 font-bold uppercase text-ink">
-                    <Target className="h-3.5 w-3.5 text-emerald-forest" />
-                    Progres Target Prive Bulan Ini
+              <div className="rounded-[12px] bg-[#f4f2f0] p-4 text-[13px]">
+                <div className="flex items-center justify-between gap-2 tabular-nums">
+                  <span className="inline-flex items-center gap-1.5 text-[#0c0a08]">
+                    <Target className="h-3.5 w-3.5 text-[#0c0a08]" aria-hidden="true" />
+                    Target Prive Bulan Ini
                   </span>
-                  <strong className={exceedsMonthlyTarget ? 'text-terracotta' : 'text-emerald-forest'}>
-                    {projectedTargetPct}% dari target
-                  </strong>
+                  <span className="text-[#0c0a08]">{projectedTargetPct}%</span>
                 </div>
 
-                <div className="mt-2 h-2.5 w-full overflow-hidden rounded bg-white ring-1 ring-hairline">
+                <div className="mt-2 h-2 w-full overflow-hidden rounded-[6px] bg-[#d3d3d3]">
                   <div className="relative h-full w-full">
                     <div
                       className={`absolute inset-y-0 left-0 transition-all ${
-                        exceedsMonthlyTarget ? 'bg-terracotta/50' : 'bg-emerald-forest/35'
+                        exceedsMonthlyTarget ? 'bg-[#6d6c6b]' : 'bg-[#6d6c6b]/50'
                       }`}
                       style={{ width: `${projectedProgressBarWidth}%` }}
                     />
                     <div
-                      className="absolute inset-y-0 left-0 bg-emerald-forest transition-all"
+                      className="absolute inset-y-0 left-0 bg-[#0c0a08] transition-all"
                       style={{ width: `${currentProgressBarWidth}%` }}
                     />
                   </div>
                 </div>
 
-                <div className="mt-1.5 flex justify-between font-mono text-[10.5px] text-ink-secondary tabular-nums">
-                  <span>
-                    Sudah ditarik: <strong className="text-ink">{formatRp(currentMonthOwnerDraw)}</strong>
-                  </span>
-                  <span>
-                    Target/bln: <strong className="text-ink">{formatRp(monthlyOwnerDrawTarget)}</strong>
-                  </span>
+                <div className="mt-2 flex justify-between text-[12px] text-[#6d6c6b] tabular-nums">
+                  <span>Sudah ditarik: {formatRp(currentMonthOwnerDraw)}</span>
+                  <span>Target: {formatRp(monthlyOwnerDrawTarget)}</span>
                 </div>
-                {numericDrawAmount > 0 && (
-                  <div className="mt-1 font-mono text-[10.5px] tabular-nums text-ink-secondary">
-                    Proyeksi setelah penarikan ini:{' '}
-                    <strong className={exceedsMonthlyTarget ? 'text-terracotta' : 'text-ink'}>
-                      {formatRp(projectedMonthDraw)}
-                    </strong>
-                    {exceedsMonthlyTarget && ' (Melampaui target bulanan)'}
-                  </div>
-                )}
               </div>
 
-              {/* Batas Saldo Kas & Batas Aman Pos 5 */}
-              <div className="grid grid-cols-2 gap-3 rounded border border-hairline bg-alabaster p-3 font-mono text-xs tabular-nums">
+              {/* Ringkasan Batas Kas */}
+              <div className="grid grid-cols-2 gap-3 rounded-[12px] bg-[#f4f2f0] p-4 text-[13px] tabular-nums">
                 <div>
-                  <span className="block text-[10px] uppercase text-ink-muted">Total Kas (101)</span>
-                  <strong className="text-ink">{formatRp(totalCash)}</strong>
+                  <span className="ramp-caption block text-[#6d6c6b]">TOTAL KAS (101)</span>
+                  <span className="block text-[16px] text-[#0c0a08]">{formatRp(totalCash)}</span>
                 </div>
                 <div>
-                  <span className="block text-[10px] uppercase text-ink-muted">
-                    Kas Bebas Aman (Pos 5)
-                  </span>
-                  <strong className={safeToSpend > 0 ? 'text-emerald-forest' : 'text-terracotta'}>
-                    {formatRp(safeToSpend)}
-                  </strong>
+                  <span className="ramp-caption block text-[#6d6c6b]">KAS BEBAS (POS 5)</span>
+                  <span className="block text-[16px] text-[#0c0a08]">{formatRp(safeToSpend)}</span>
                 </div>
               </div>
 
               {/* Input Nominal */}
               <div>
-                <div className="mb-1 flex items-center justify-between text-xs">
-                  <label htmlFor="priveAmountInput" className="font-semibold text-ink">
-                    Nominal Penarikan Prive (Rp)
+                <div className="mb-1.5 flex items-center justify-between text-[12px]">
+                  <label htmlFor="priveAmountInput" className="ramp-caption text-[#6d6c6b]">
+                    Nominal Penarikan (Rp)
                   </label>
                   {safeToSpend > 0 && (
                     <button
                       type="button"
                       onClick={() => handleDrawAmountChange(String(safeToSpend))}
-                      className="font-mono text-[10.5px] font-semibold text-emerald-forest hover:underline"
+                      className="text-[12px] text-[#0c0a08] underline decoration-[#d3d3d3] underline-offset-4 hover:decoration-[#0c0a08]"
                     >
-                      Isi Maks. Aman ({formatRp(safeToSpend)})
+                      Maks. Aman ({formatRp(safeToSpend)})
                     </button>
                   )}
                 </div>
@@ -551,48 +479,43 @@ export default function CashAllocationPanel() {
                   placeholder="cth. 2000000"
                   value={drawAmount}
                   onChange={(e) => handleDrawAmountChange(e.target.value)}
-                  className="w-full rounded border border-hairline-strong px-3 py-2 font-mono text-sm font-semibold text-ink tabular-nums focus:border-emerald-forest focus:outline-none"
+                  className="min-h-[44px] w-full rounded-[10px] border border-[#d3d3d3] bg-[#ffffff] px-3.5 py-2 text-[14px] text-[#0c0a08] tabular-nums focus:border-[#0c0a08] focus:outline-none"
                 />
               </div>
 
-              {/* Peringatan jika melebihi Total Kas (101) */}
               {exceedsTotalCash && (
-                <div className="flex items-start gap-2 rounded border border-red-300 bg-red-50 p-3 text-xs text-red-700">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <div className="flex items-start gap-2 rounded-[12px] border border-[#0c0a08] bg-[#1a1919] p-3 text-[13px] text-[#ffffff]">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#e4f222]" aria-hidden="true" />
                   <span>
-                    Nominal penarikan melebihi total saldo Kas (Akun 101) sebesar{' '}
-                    <strong className="font-mono">{formatRp(totalCash)}</strong>. Transaksi tidak
-                    dapat diproses.
+                    Nominal melebihi total saldo Kas ({formatRp(totalCash)}). Transaksi tidak dapat
+                    diproses.
                   </span>
                 </div>
               )}
 
-              {/* Banner Peringatan Keras Merah + Checkbox Konfirmasi Wajib bila melebihi Pos 5 (Kas Bebas Aman) */}
               {exceedsSafeLimit && (
                 <div
                   role="alert"
-                  className="space-y-3 rounded-md border-2 border-red-600 bg-red-50 p-3.5 text-xs text-red-800"
+                  className="space-y-3 rounded-[12px] border border-[#0c0a08] bg-[#1a1919] p-4 text-[13px] text-[#ffffff]"
                 >
                   <div className="flex items-start gap-2">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#e4f222]" aria-hidden="true" />
                     <div className="leading-relaxed">
-                      <p className="font-bold text-red-700">
-                        Peringatan: Penarikan ini melebihi Kas Bebas Aman dan akan memakai dana
-                        titipan deposit/cadangan operasional!
+                      <p className="text-[#e4f222]">
+                        Penarikan melebihi Kas Bebas Aman sebesar {formatRp(excessOverSafe)}.
                       </p>
-                      <p className="mt-1 font-mono text-[11px] text-red-700/90 tabular-nums">
-                        Batas Kas Bebas (Pos 5): {formatRp(safeToSpend)} • Kelebihan penarikan:{' '}
-                        <strong>{formatRp(excessOverSafe)}</strong>
+                      <p className="mt-1 text-[#ffffff]/80">
+                        Dana titipan deposit atau cadangan operasional akan terpakai.
                       </p>
                     </div>
                   </div>
 
-                  <label className="flex cursor-pointer items-start gap-2 rounded border border-red-300 bg-white px-3 py-2 font-semibold text-red-900">
+                  <label className="flex min-h-[44px] items-center gap-2.5 rounded-[6px] border border-[#ffffff]/20 bg-[#ffffff]/10 px-3 py-2 text-[#ffffff]">
                     <input
                       type="checkbox"
                       checked={acknowledgedRiskOverride}
                       onChange={(e) => setAcknowledgedRiskOverride(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 shrink-0 accent-red-600"
+                      className="h-4 w-4 shrink-0 accent-[#e4f222]"
                     />
                     <span>Saya paham dan tetap ingin menarik dana ini</span>
                   </label>
@@ -600,38 +523,34 @@ export default function CashAllocationPanel() {
               )}
 
               {!exceedsTotalCash && !exceedsSafeLimit && numericDrawAmount > 0 && (
-                <div className="flex items-center gap-2 rounded border border-emerald-border bg-emerald-soft px-3 py-2 text-xs font-medium text-emerald-forest">
-                  <ShieldCheck className="h-4 w-4 shrink-0" />
-                  <span>Nominal berada dalam batas aman Pos 5 (Safe-to-Spend).</span>
+                <div className="flex items-center gap-2 rounded-[12px] bg-[#f4f2f0] px-3 py-2.5 text-[13px] text-[#0c0a08]">
+                  <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Nominal berada dalam batas aman Pos 5.</span>
                 </div>
               )}
 
-              {/* Catatan */}
               <div>
-                <label htmlFor="priveNotesInput" className="mb-1 block text-xs font-semibold text-ink">
-                  Catatan / Keperluan Penarikan
+                <label htmlFor="priveNotesInput" className="ramp-caption mb-1 block text-[#6d6c6b]">
+                  Catatan Penarikan
                 </label>
                 <input
                   id="priveNotesInput"
                   type="text"
-                  placeholder="cth. Penarikan keuntungan pribadi bulan Desember"
+                  placeholder="cth. Penarikan keuntungan pribadi bulan ini"
                   value={drawNotes}
                   onChange={(e) => setDrawNotes(e.target.value)}
-                  className="w-full rounded border border-hairline-strong px-3 py-2 text-xs text-ink focus:border-emerald-forest focus:outline-none"
+                  className="min-h-[44px] w-full rounded-[10px] border border-[#d3d3d3] bg-[#ffffff] px-3.5 py-2 text-[14px] text-[#0c0a08] focus:border-[#0c0a08] focus:outline-none"
                 />
               </div>
 
-              {/* Live Journal Preview */}
               {numericDrawAmount > 0 && !exceedsTotalCash && (
-                <div className="rounded border border-hairline bg-alabaster p-3 font-mono text-[11px] tabular-nums">
-                  <div className="mb-1 font-semibold text-ink-muted">
-                    PRATINJAU JURNAL OTOMATIS:
-                  </div>
-                  <div className="flex justify-between text-ink">
+                <div className="rounded-[12px] bg-[#f4f2f0] p-3.5 text-[13px] tabular-nums">
+                  <div className="ramp-caption mb-1 text-[#6d6c6b]">PRATINJAU JURNAL</div>
+                  <div className="flex justify-between text-[#0c0a08]">
                     <span>Dr 302 Prive</span>
-                    <strong>{formatRp(numericDrawAmount)}</strong>
+                    <span>{formatRp(numericDrawAmount)}</span>
                   </div>
-                  <div className="flex justify-between pl-3 text-emerald-forest">
+                  <div className="flex justify-between pl-3 text-[#6d6c6b]">
                     <span>Cr 101 Kas</span>
                     <span>{formatRp(numericDrawAmount)}</span>
                   </div>
@@ -639,11 +558,11 @@ export default function CashAllocationPanel() {
               )}
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-hairline bg-alabaster px-5 py-3.5">
+            <div className="flex items-center justify-end gap-2.5 border-t border-[#e5e7eb] bg-[#f4f2f0] px-6 py-4">
               <button
                 type="button"
                 onClick={() => setIsPriveModalOpen(false)}
-                className="rounded border border-hairline-strong bg-white px-4 py-2 text-xs font-semibold text-ink-secondary hover:text-ink"
+                className="inline-flex min-h-[44px] items-center rounded-[6px] border border-[#0c0a08] bg-transparent px-4 text-[13px] text-[#0c0a08] hover:bg-[#ffffff]"
               >
                 Batal
               </button>
@@ -654,13 +573,10 @@ export default function CashAllocationPanel() {
                   exceedsTotalCash ||
                   (exceedsSafeLimit && !acknowledgedRiskOverride)
                 }
-                className="group inline-flex items-center gap-1.5 rounded-xl bg-[#00AB6B] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#00945C] active:scale-95 disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] bg-[#e4f222] px-4 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#d6e41c] disabled:opacity-45"
               >
-                <CheckCircle2
-                  strokeWidth={2.2}
-                  className="h-4 w-4 transition-transform duration-200 group-hover:scale-110"
-                />
-                Konfirmasi Tarik Prive
+                <CheckCircle2 strokeWidth={1.75} className="h-4 w-4" aria-hidden="true" />
+                <span>Konfirmasi Tarik Prive</span>
               </button>
             </div>
           </form>

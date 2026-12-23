@@ -75,32 +75,32 @@ export default function AccountingPage() {
          ==================================================================== */}
       <div className="space-y-6 print:hidden">
         {/* Top Action Bar: 1-Click Monthly Closing & Amortization */}
-        <section className="group flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/75 bg-white p-5 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
-          <div className="flex items-start gap-3.5">
-            <IconBadge icon={Lock} tone="finance" size="lg" />
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6">
+          <div className="flex items-start gap-3.5 text-left">
+            <IconBadge icon={Lock} tone="finance" size="md" />
             <div>
-              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
+              <span className="ramp-caption text-[#6d6c6b]">
                 PROSES AKRUAL &amp; TUTUP BUKU BULANAN
               </span>
-              <h2 className="mt-0.5 font-display text-lg font-bold text-ink">
+              <h2 className="mt-0.5 text-[20px] leading-[1.3] text-[#0c0a08]">
                 Eksekusi Amortisasi Sewa (202 → 401) &amp; Penyusutan Aset (504 → 104)
               </h2>
-              <p className="mt-0.5 text-xs text-ink-secondary">
+              <p className="mt-1 text-[13px] text-[#6d6c6b]">
                 Satu klik memindai seluruh penghuni dengan sisa sewa dibayar di muka dan mencatat beban penyusutan secara atomik.
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-[#F6F7F5] px-3 py-2">
-              <span className="font-mono text-[11px] text-ink-muted">Penyusutan/Bln:</span>
+            <div className="flex min-h-[44px] items-center gap-2 rounded-[10px] border border-[#d3d3d3] bg-[#f4f2f0] px-3">
+              <span className="text-[12px] text-[#6d6c6b]">Penyusutan/Bln:</span>
               <input
                 type="number"
                 min={0}
                 step={1}
                 value={depreciationInput}
                 onChange={(e) => setDepreciationInput(Number(e.target.value) || 0)}
-                className="w-28 bg-transparent text-right font-mono text-xs font-semibold text-ink tabular-nums focus:outline-none"
+                className="w-28 bg-transparent text-right text-[13px] text-[#0c0a08] tabular-nums focus:outline-none"
               />
             </div>
 
@@ -108,15 +108,12 @@ export default function AccountingPage() {
               type="button"
               disabled={activeAction === 'closing'}
               onClick={() => handleMonthlyClosing(depreciationInput)}
-              className="group inline-flex items-center gap-2 rounded-xl bg-[#00AB6B] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#00945C] active:scale-95 disabled:opacity-60"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-[6px] bg-[#e4f222] px-4 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#d6e41c] disabled:opacity-60"
             >
               {activeAction === 'closing' ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               ) : (
-                <Lock
-                  strokeWidth={2.2}
-                  className="h-4 w-4 text-emerald-200 transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3"
-                />
+                <Lock strokeWidth={1.75} className="h-4 w-4 text-[#0c0a08]" aria-hidden="true" />
               )}
               Proses Tutup Buku &amp; Amortisasi Bulanan
             </button>
@@ -124,20 +121,20 @@ export default function AccountingPage() {
         </section>
 
         {/* Report Control Bar: Period Filter, Reconciliation Badge, & Export Buttons */}
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-4">
           <div className="flex flex-wrap items-center gap-3">
             {/* Period Filter Selector */}
-            <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-[#F6F7F5] px-2.5 py-1.5">
-              <Calendar strokeWidth={2.2} className="h-3.5 w-3.5 text-[#1B4332]" />
-              <span className="font-mono text-[11px] font-semibold text-ink-muted">Periode:</span>
-              <div className="inline-flex rounded-lg bg-white p-0.5 font-mono text-[11px]">
+            <div className="inline-flex items-center gap-2 rounded-[10px] border border-[#e5e7eb] bg-[#f4f2f0] px-2.5 py-1.5">
+              <Calendar strokeWidth={1.75} className="h-3.5 w-3.5 text-[#0c0a08]" aria-hidden="true" />
+              <span className="text-[12px] text-[#6d6c6b]">Periode:</span>
+              <div className="inline-flex gap-1 rounded-[6px] bg-[#ffffff] p-0.5 text-[12px]">
                 <button
                   type="button"
                   onClick={() => setPeriodFilter('ALL')}
-                  className={`rounded-md px-2.5 py-1 font-semibold transition-all duration-200 active:scale-95 ${
+                  className={`min-h-[36px] rounded-[6px] px-2.5 transition-colors ${
                     periodFilter === 'ALL'
-                      ? 'bg-[#00AB6B] text-white'
-                      : 'text-slate-600 hover:text-slate-800'
+                      ? 'bg-[#e4f222] text-[#0c0a08]'
+                      : 'text-[#6d6c6b] hover:text-[#0c0a08]'
                   }`}
                 >
                   Semua Periode
@@ -145,10 +142,10 @@ export default function AccountingPage() {
                 <button
                   type="button"
                   onClick={() => setPeriodFilter('CURRENT_MONTH')}
-                  className={`rounded-md px-2.5 py-1 font-semibold transition-all duration-200 active:scale-95 ${
+                  className={`min-h-[36px] rounded-[6px] px-2.5 transition-colors ${
                     periodFilter === 'CURRENT_MONTH'
-                      ? 'bg-[#00AB6B] text-white'
-                      : 'text-slate-600 hover:text-slate-800'
+                      ? 'bg-[#e4f222] text-[#0c0a08]'
+                      : 'text-[#6d6c6b] hover:text-[#0c0a08]'
                   }`}
                 >
                   Bulan Berjalan
@@ -158,16 +155,16 @@ export default function AccountingPage() {
 
             {/* Auto-Reconciliation Verification Badge */}
             <span
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono text-xs font-semibold tabular-nums ${
+              className={`inline-flex items-center gap-1.5 rounded-[6px] border px-3 py-1.5 text-[12px] tabular-nums ${
                 reconciliation.isFullyReconciled
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                  : 'border-rose-200 bg-rose-50 text-rose-700'
+                  ? 'border-[#e5e7eb] bg-[#f4f2f0] text-[#0c0a08]'
+                  : 'border-[#0c0a08] bg-[#1a1919] text-[#ffffff]'
               }`}
             >
               {reconciliation.isFullyReconciled ? (
-                <CheckCircle2 strokeWidth={2.2} className="h-3.5 w-3.5" />
+                <CheckCircle2 strokeWidth={1.75} className="h-3.5 w-3.5 text-[#0c0a08]" aria-hidden="true" />
               ) : (
-                <AlertTriangle strokeWidth={2.2} className="h-3.5 w-3.5" />
+                <AlertTriangle strokeWidth={1.75} className="h-3.5 w-3.5 text-[#e4f222]" aria-hidden="true" />
               )}
               {reconciliation.badgeLabel}
             </span>
@@ -178,24 +175,18 @@ export default function AccountingPage() {
             <button
               type="button"
               onClick={handleExportCsv}
-              className="group inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-ink shadow-sm transition-all duration-200 hover:border-[#1B4332] hover:bg-[#E6F0EC]/50 active:scale-95"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] border border-[#0c0a08] bg-transparent px-3.5 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0]"
             >
-              <Download
-                strokeWidth={2.2}
-                className="h-3.5 w-3.5 text-emerald-700 transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3"
-              />
+              <Download strokeWidth={1.75} className="h-3.5 w-3.5 text-[#0c0a08]" aria-hidden="true" />
               Ekspor Excel (.csv)
             </button>
 
             <button
               type="button"
               onClick={handlePrintPdf}
-              className="group inline-flex items-center gap-1.5 rounded-xl bg-[#00AB6B] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#00945C] active:scale-95"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] bg-[#1a1919] px-3.5 text-[13px] text-[#ffffff] transition-colors hover:bg-[#0c0a08]"
             >
-              <Printer
-                strokeWidth={2.2}
-                className="h-3.5 w-3.5 text-emerald-200 transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3"
-              />
+              <Printer strokeWidth={1.75} className="h-3.5 w-3.5 text-[#e4f222]" aria-hidden="true" />
               Cetak / Simpan PDF
             </button>
           </div>
@@ -203,7 +194,7 @@ export default function AccountingPage() {
 
         {/* Sub-Tab Navigation */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex flex-wrap gap-1 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-sm">
+          <div className="inline-flex flex-wrap gap-1 rounded-[12px] border border-[#e5e7eb] bg-[#ffffff] p-1.5">
             {REPORT_TABS.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeSubTab === tab.id;
@@ -212,15 +203,13 @@ export default function AccountingPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveSubTab(tab.id)}
-                  className={`group inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-mono text-xs font-semibold transition-all duration-200 active:scale-95 ${
+                  className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-3.5 text-[13px] transition-colors ${
                     isActive
-                      ? 'bg-[#00AB6B] text-white shadow-sm'
-                      : tab.highlight
-                      ? 'bg-[#E8F8F2] text-[#008754] hover:bg-[#D2F2E6]'
-                      : 'text-slate-600 hover:bg-[#F8FAFC] hover:text-slate-800'
+                      ? 'bg-[#e4f222] text-[#0c0a08]'
+                      : 'text-[#6d6c6b] hover:bg-[#f4f2f0] hover:text-[#0c0a08]'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                   {tab.label}
                 </button>
               );
@@ -239,7 +228,7 @@ export default function AccountingPage() {
         {activeSubTab === 'journal' && (
           <div className="space-y-5">
             {/* Ringkasan Buku Besar 14 Akun CoA */}
-            <section className="rounded-2xl border border-slate-200/75 bg-white p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
+            <section className="rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-emerald-forest">
@@ -291,7 +280,7 @@ export default function AccountingPage() {
             </section>
 
             {/* Jurnal Umum Kronologis */}
-            <section className="rounded-2xl border border-slate-200/75 bg-white p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
+            <section className="rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6">
               <div className="mb-4 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <BookOpen className="h-4 w-4 text-emerald-forest" />
@@ -305,7 +294,13 @@ export default function AccountingPage() {
               </div>
 
               <div className="space-y-3">
-                {generalJournal.map((j) => (
+                {generalJournal.length === 0 ? (
+                  <div className="rounded-xl border border-slate-200/70 bg-[#F8FAFC] p-8 text-center text-xs text-[#475569]">
+                    Belum ada ayat jurnal tercatat. Seluruh saldo 14 akun CoA berada di Rp 0 dengan
+                    Neraca seimbang.
+                  </div>
+                ) : (
+                  generalJournal.map((j) => (
                   <div key={j.id} className="overflow-hidden rounded border border-hairline">
                     <div className="flex flex-wrap items-center justify-between gap-2 bg-alabaster px-3.5 py-2 font-mono text-[11px]">
                       <div>
@@ -345,7 +340,8 @@ export default function AccountingPage() {
                       </table>
                     </div>
                   </div>
-                ))}
+                ))
+                )}
               </div>
             </section>
           </div>
@@ -356,7 +352,7 @@ export default function AccountingPage() {
            ================================================================== */}
         {activeSubTab === 'income' && (
           <section className="grid gap-5 lg:grid-cols-12">
-            <div className="rounded-2xl border border-slate-200/75 bg-white p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)] lg:col-span-8">
+            <div className="rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6 lg:col-span-8">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
                 <div>
                   <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-emerald-forest">
@@ -464,7 +460,7 @@ export default function AccountingPage() {
 
             {/* Sidebar: Perubahan Ekuitas & Akses Cepat ke Jembatan */}
             <div className="flex flex-col justify-between gap-4 lg:col-span-4">
-              <div className="rounded-2xl border border-slate-200/75 bg-white p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
+              <div className="rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6">
                 <h3 className="border-b border-hairline pb-3 font-display text-base font-bold text-ink">
                   Laporan Perubahan Ekuitas (Kumulatif)
                 </h3>
@@ -657,7 +653,7 @@ export default function AccountingPage() {
             SUB-TAB 4: LAPORAN ARUS KAS (DIRECT CASH FLOW STATEMENT)
            ================================================================== */}
         {activeSubTab === 'cashflow' && (
-          <section className="rounded-2xl border border-slate-200/75 bg-white p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
+          <section className="rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
               <div>
                 <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-emerald-forest">
@@ -818,7 +814,7 @@ export default function AccountingPage() {
         {activeSubTab === 'balance' && (
           <section className="grid gap-5 lg:grid-cols-2">
             {/* Kolom Kiri: ASET */}
-            <div className="flex flex-col justify-between rounded-2xl border border-slate-200/75 bg-white p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
+            <div className="flex flex-col justify-between rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6">
               <div>
                 <h3 className="border-b border-hairline pb-3 font-display text-base font-bold text-ink">
                   ASET (AKTIVA)
@@ -853,7 +849,7 @@ export default function AccountingPage() {
             </div>
 
             {/* Kolom Kanan: LIABILITAS & EKUITAS */}
-            <div className="flex flex-col justify-between rounded-2xl border border-slate-200/75 bg-white p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
+            <div className="flex flex-col justify-between rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6">
               <div className="space-y-5">
                 <div>
                   <h3 className="border-b border-hairline pb-3 font-display text-base font-bold text-ink">

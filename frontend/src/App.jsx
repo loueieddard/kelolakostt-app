@@ -14,8 +14,21 @@ const VALID_TABS = new Set(['dashboard', 'operations', 'accounting', 'simulator'
 function AppShell() {
   const [showApp, setShowApp] = useState(false);
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [autoOpenAddRoom, setAutoOpenAddRoom] = useState(false);
   const [isGuideOpen, setIsGuideOpen] = useState(false);
   const { error, toast, clearError, clearToast } = useKost();
+
+  const handleNavigateTab = useCallback((targetTab, options = {}) => {
+    const nextTab =
+      typeof targetTab === 'string' && VALID_TABS.has(targetTab)
+        ? targetTab
+        : 'dashboard';
+    setActiveTab(nextTab);
+    if (nextTab === 'operations' && options?.openAddRoom) {
+      setAutoOpenAddRoom(true);
+    }
+    window.scrollTo(0, 0);
+  }, []);
 
   const handleEnterApp = useCallback((targetTab) => {
     const nextTab =
@@ -48,83 +61,86 @@ function AppShell() {
 
   return (
     <>
-      <div className={`min-h-screen bg-[#F8FAFC] text-slate-800 print:bg-white ${isGuideOpen ? 'print:hidden' : ''}`}>
+      <div className={`min-h-screen bg-[#f4f2f0] text-[#0c0a08] print:bg-white ${isGuideOpen ? 'print:hidden' : ''}`}>
         <HeaderBar
           activeTab={activeTab}
-          onSelectTab={setActiveTab}
+          onSelectTab={handleNavigateTab}
           onBackToHome={handleBackToHome}
           onOpenGuide={() => setIsGuideOpen(true)}
         />
 
-      <main className="mx-auto max-w-7xl px-4 py-7 sm:px-6 print:max-w-none print:bg-white print:p-0">
-        {error && (
-          <div
-            role="alert"
-            className="mb-6 flex items-start justify-between gap-4 rounded-2xl border border-rose-200 bg-rose-50/90 p-4 shadow-sm"
-          >
-            <div className="flex items-start gap-3 text-xs text-ink">
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-100/90 text-rose-700">
-                <AlertCircle strokeWidth={2.2} className="h-4 w-4" />
-              </span>
-              <div>
-                <p className="font-display text-sm font-bold text-rose-700">
-                  Validasi Transaksi Gagal
-                </p>
-                <p className="mt-0.5 text-ink-secondary">{error}</p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={clearError}
-              className="rounded-xl border border-rose-200 bg-white p-1.5 text-ink-secondary transition-all duration-200 hover:text-ink active:scale-95"
-              aria-label="Tutup pesan error"
+        <main className="mx-auto max-w-[1200px] px-4 py-6 pb-24 sm:px-6 md:py-8 md:pb-12 print:max-w-none print:bg-white print:p-0">
+          {error && (
+            <div
+              role="alert"
+              className="mb-6 flex items-start justify-between gap-4 rounded-[12px] border border-[#0c0a08] bg-[#ffffff] p-4"
             >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
+              <div className="flex items-start gap-3 text-[14px] text-[#0c0a08]">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-[#1a1919] text-[#ffffff]">
+                  <AlertCircle strokeWidth={1.75} className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="ramp-caption text-[#6d6c6b]">Validasi Transaksi Gagal</p>
+                  <p className="mt-0.5 text-[14px] leading-snug text-[#0c0a08]">{error}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={clearError}
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] border border-[#e5e7eb] bg-[#ffffff] text-[#6d6c6b] transition-colors hover:bg-[#f4f2f0] hover:text-[#0c0a08]"
+                aria-label="Tutup pesan error"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
 
-        {activeTab === 'dashboard' && <DashboardPage onNavigate={setActiveTab} />}
-        {activeTab === 'operations' && <OperationsPage />}
-        {activeTab === 'accounting' && <AccountingPage />}
-        {activeTab === 'simulator' && <SimulatorPage />}
-      </main>
+          {activeTab === 'dashboard' && <DashboardPage onNavigate={handleNavigateTab} />}
+          {activeTab === 'operations' && (
+            <OperationsPage
+              autoOpenAddRoom={autoOpenAddRoom}
+              onConsumeAutoOpenAddRoom={() => setAutoOpenAddRoom(false)}
+            />
+          )}
+          {activeTab === 'accounting' && <AccountingPage />}
+          {activeTab === 'simulator' && <SimulatorPage onNavigate={handleNavigateTab} />}
+        </main>
 
-      {/* Toast Feedback Notification */}
-      {toast && (
-        <div className="fixed bottom-5 right-5 z-50 max-w-md print:hidden">
-          <div
-            className={`flex items-start gap-3 rounded-2xl border px-4 py-3.5 text-xs shadow-lg backdrop-blur-sm ${
-              toast.type === 'success'
-                ? 'border-emerald-200 bg-emerald-50/95 text-emerald-800'
-                : 'border-rose-200 bg-rose-50/95 text-rose-800'
-            }`}
-          >
-            <span
-              className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+        {/* Flat Monochrome Toast Feedback */}
+        {toast && (
+          <div className="fixed bottom-20 right-4 z-50 max-w-md md:bottom-5 md:right-5 print:hidden">
+            <div
+              className={`flex items-start gap-3 rounded-[12px] border px-4 py-3.5 text-[13px] ${
                 toast.type === 'success'
-                  ? 'bg-emerald-100 text-emerald-700'
-                  : 'bg-rose-100 text-rose-700'
+                  ? 'border-[#0c0a08] bg-[#1a1919] text-[#ffffff]'
+                  : 'border-[#0c0a08] bg-[#ffffff] text-[#0c0a08]'
               }`}
             >
-              {toast.type === 'success' ? (
-                <CheckCircle2 strokeWidth={2.2} className="h-4 w-4" />
-              ) : (
-                <AlertCircle strokeWidth={2.2} className="h-4 w-4" />
-              )}
-            </span>
-            <p className="flex-1 pt-0.5 font-medium leading-snug">{toast.message}</p>
-            <button
-              type="button"
-              onClick={clearToast}
-              className="rounded-lg p-1 opacity-70 transition hover:opacity-100 active:scale-95"
-              aria-label="Tutup notifikasi"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
+              <span
+                className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] ${
+                  toast.type === 'success'
+                    ? 'bg-[#e4f222] text-[#0c0a08]'
+                    : 'bg-[#1a1919] text-[#ffffff]'
+                }`}
+              >
+                {toast.type === 'success' ? (
+                  <CheckCircle2 strokeWidth={1.75} className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <AlertCircle strokeWidth={1.75} className="h-4 w-4" aria-hidden="true" />
+                )}
+              </span>
+              <p className="flex-1 pt-0.5 leading-snug">{toast.message}</p>
+              <button
+                type="button"
+                onClick={clearToast}
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] opacity-75 transition-opacity hover:opacity-100"
+                aria-label="Tutup notifikasi"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
       </div>
 
       {isGuideOpen && <UserGuideModal onClose={() => setIsGuideOpen(false)} />}

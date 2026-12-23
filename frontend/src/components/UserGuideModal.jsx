@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   X,
   Printer,
@@ -26,6 +26,16 @@ const TOC_ITEMS = [
 ];
 
 export default function UserGuideModal({ onClose }) {
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   const handlePrintPdf = () => {
     window.print();
   };
@@ -41,17 +51,20 @@ export default function UserGuideModal({ onClose }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="userGuideModalTitle"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl print:max-h-none print:max-w-none print:overflow-visible print:rounded-none print:border-0 print:shadow-none">
+      <div className="flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] print:max-h-none print:max-w-none print:overflow-visible print:rounded-none print:border-0">
         {/* Top Action Bar (Hidden when Printing PDF) */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-[#F8FAFC] px-5 py-3.5 print:hidden">
-          <div className="group flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e5e7eb] bg-[#f4f2f0] px-5 py-3.5 print:hidden">
+          <div className="flex items-center gap-3">
             <IconBadge icon={BookOpen} tone="finance" size="sm" />
             <div>
-              <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#008754]">
-                DOKUMEN RESMI • SIAP LAMPIRAN HKI (DJKI)
+              <span className="ramp-caption text-[#6d6c6b]">
+                DOKUMEN RESMI · SIAP LAMPIRAN HKI (DJKI)
               </span>
-              <h2 id="userGuideModalTitle" className="font-display text-base font-bold text-slate-900">
+              <h2 id="userGuideModalTitle" className="text-[18px] leading-[1.25] text-[#0c0a08]">
                 Buku Panduan Pengguna KELOLAKOSTT (PDF Ready)
               </h2>
             </div>
@@ -61,33 +74,30 @@ export default function UserGuideModal({ onClose }) {
             <button
               type="button"
               onClick={handlePrintPdf}
-              className="group inline-flex items-center gap-2 rounded-xl bg-[#00AB6B] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#00945C] hover:shadow-md active:scale-95"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-[6px] bg-[#e4f222] px-4 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#d6e41c]"
             >
-              <Printer
-                strokeWidth={2.2}
-                className="h-4 w-4 text-white transition-transform duration-200 group-hover:scale-110"
-              />
+              <Printer strokeWidth={1.75} className="h-4 w-4 text-[#0c0a08]" aria-hidden="true" />
               Unduh / Simpan sebagai PDF
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 transition-all duration-200 hover:text-slate-900 active:scale-95"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-[6px] border border-[#e5e7eb] bg-[#ffffff] text-[#6d6c6b] transition-colors hover:bg-[#f4f2f0] hover:text-[#0c0a08]"
               aria-label="Tutup panduan pengguna"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </div>
 
         {/* Quick Jump TOC Strip (Hidden when Printing PDF) */}
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200/75 bg-white px-5 py-2.5 print:hidden">
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-[#e5e7eb] bg-[#ffffff] px-5 py-2.5 print:hidden">
           {TOC_ITEMS.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => scrollToSection(item.id)}
-              className="shrink-0 rounded-lg border border-slate-200/80 bg-[#F8FAFC] px-2.5 py-1 font-mono text-[11px] font-semibold text-slate-600 transition-colors hover:border-[#00AB6B]/40 hover:bg-[#E8F8F2] hover:text-[#008754]"
+              className="min-h-[36px] shrink-0 rounded-[6px] border border-[#e5e7eb] bg-[#f4f2f0] px-2.5 text-[12px] text-[#0c0a08] transition-colors hover:border-[#0c0a08]"
             >
               {item.label}
             </button>
@@ -95,36 +105,36 @@ export default function UserGuideModal({ onClose }) {
         </div>
 
         {/* Scrollable Manual Content (Prints cleanly on A4 white paper) */}
-        <article className="flex-1 overflow-y-auto bg-white p-6 text-slate-800 sm:p-10 print:overflow-visible print:p-0">
+        <article className="flex-1 overflow-y-auto bg-[#ffffff] p-6 text-[#0c0a08] sm:p-10 print:overflow-visible print:p-0">
           {/* ================================================================
               HALAMAN SAMPUL (COVER DOKUMEN PDF — Page Break After)
              ================================================================ */}
           <section
             id="guide-cover"
-            className="print-page-break-after flex flex-col justify-between rounded-2xl border-2 border-slate-900/15 bg-gradient-to-b from-[#ECFDF5] via-white to-white p-8 sm:p-10 print:min-h-[250mm] print:rounded-none print:border-2 print:border-slate-900 print:bg-white print:p-10"
+            className="print-page-break-after flex flex-col justify-between rounded-[16px] border border-[#e5e7eb] bg-[#f4f2f0] p-8 sm:p-10 print:min-h-[250mm] print:rounded-none print:border-2 print:border-[#0c0a08] print:bg-white print:p-10"
           >
             <div>
               <div className="flex items-center justify-between gap-4 border-b border-slate-200 pb-5 print:border-slate-900">
                 <div className="flex items-center gap-3">
-                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#00AB6B] font-display text-2xl font-extrabold text-white print:border print:border-slate-900 print:bg-slate-900">
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-[12px] bg-[#1a1919] text-[24px] text-[#e4f222] print:border print:border-slate-900 print:bg-slate-900">
                     K
                   </span>
                   <div>
                     <span className="block font-display text-xl font-extrabold tracking-tight text-slate-900">
                       KELOLAKOSTT
                     </span>
-                    <span className="font-mono text-xs font-semibold text-[#008754] print:text-slate-700">
+                    <span className="font-mono text-xs font-semibold text-[#0c0a08] print:text-slate-700">
                       Panduan Resmi Pengguna • Versi v1.0
                     </span>
                   </div>
                 </div>
-                <span className="rounded-full bg-[#E8F8F2] px-3 py-1 font-mono text-xs font-bold text-[#008754] print:border print:border-slate-800 print:bg-white print:text-slate-900">
+                <span className="rounded-[6px] bg-[#e4f222] px-3 py-1 text-[12px] text-[#0c0a08] print:border print:border-slate-800 print:bg-white print:text-slate-900">
                   DOKUMEN MANUAL v1.0
                 </span>
               </div>
 
               <div className="mt-10 sm:mt-14">
-                <span className="font-mono text-xs font-bold uppercase tracking-widest text-[#008754] print:text-slate-700">
+                <span className="font-mono text-xs font-bold uppercase tracking-widest text-[#0c0a08] print:text-slate-700">
                   MANUAL OPERASIONAL &amp; PENGELOLAAN KEUANGAN
                 </span>
                 <h1 className="mt-3 font-display text-3xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-4xl">
@@ -142,11 +152,11 @@ export default function UserGuideModal({ onClose }) {
               </div>
 
               {/* Kotak Keterangan Client-Side & Local Storage */}
-              <div className="mt-8 rounded-2xl border border-[#C8EFE0] bg-[#E8F8F2]/70 p-5 print:rounded-lg print:border-slate-800 print:bg-white">
+              <div className="mt-8 rounded-2xl border border-[#e5e7eb] bg-[#ffffff] p-5 print:rounded-lg print:border-slate-800 print:bg-white">
                 <div className="flex items-start gap-3">
                   <HardDrive
                     strokeWidth={2.2}
-                    className="mt-0.5 h-5 w-5 shrink-0 text-[#008754] print:text-slate-900"
+                    className="mt-0.5 h-5 w-5 shrink-0 text-[#0c0a08] print:text-slate-900"
                   />
                   <div className="text-xs leading-relaxed text-slate-700">
                     <p className="font-display text-sm font-bold text-slate-900">
@@ -243,8 +253,8 @@ export default function UserGuideModal({ onClose }) {
                   </li>
                 </ol>
 
-                <div className="rounded-xl border border-[#C8EFE0] bg-[#E8F8F2]/60 p-3.5 text-xs text-slate-700 print:border-slate-400 print:bg-white">
-                  <div className="flex items-center gap-1.5 font-bold text-[#008754] print:text-slate-900">
+                <div className="rounded-xl border border-[#e5e7eb] bg-[#f4f2f0] p-3.5 text-xs text-slate-700 print:border-slate-400 print:bg-white">
+                  <div className="flex items-center gap-1.5 font-bold text-[#0c0a08] print:text-slate-900">
                     <Lightbulb className="h-4 w-4" />
                     Tips Aman Saat Naik Harga Kamar Terisi:
                   </div>
@@ -265,7 +275,7 @@ export default function UserGuideModal({ onClose }) {
               <div className="flex items-start gap-3.5 border-b border-slate-200/75 pb-4">
                 <IconBadge icon={Receipt} tone="finance" size="md" className="print:hidden" />
                 <div>
-                  <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#008754] print:text-slate-600">
+                  <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#0c0a08] print:text-slate-600">
                     BAGIAN 2
                   </span>
                   <h2 className="font-display text-xl font-bold text-slate-900">
@@ -444,7 +454,7 @@ export default function UserGuideModal({ onClose }) {
               <div className="flex items-start gap-3.5 border-b border-slate-200/75 pb-4">
                 <IconBadge icon={Landmark} tone="finance" size="md" className="print:hidden" />
                 <div>
-                  <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#008754] print:text-slate-600">
+                  <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#0c0a08] print:text-slate-600">
                     BAGIAN 5
                   </span>
                   <h2 className="font-display text-xl font-bold text-slate-900">
@@ -493,8 +503,8 @@ export default function UserGuideModal({ onClose }) {
                       Sisihan otomatis dari pendapatan sewa untuk kesiapan setoran pajak usaha/UMKM.
                     </p>
                   </div>
-                  <div className="rounded-xl border border-[#C8EFE0] bg-[#E8F8F2]/70 p-3 sm:col-span-2 print:border-slate-400 print:bg-white">
-                    <strong className="text-[#008754] print:text-slate-900">
+                  <div className="rounded-xl border border-[#e5e7eb] bg-[#ffffff] p-3 sm:col-span-2 print:border-slate-400 print:bg-white">
+                    <strong className="text-[#0c0a08] print:text-slate-900">
                       5. Uang Bersih Aman Dipakai Pemilik (Safe-to-Spend / Prive)
                     </strong>
                     <p className="mt-0.5 text-slate-700">
@@ -559,7 +569,7 @@ export default function UserGuideModal({ onClose }) {
 
                 <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-200 pt-3 font-mono text-[10.5px] text-slate-500">
                   <span className="inline-flex items-center gap-1.5">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#00AB6B] print:text-slate-900" />
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#0c0a08] print:text-slate-900" />
                     Dikelola dengan KELOLAKOSTT v1.0
                   </span>
                   <span>Panduan Pengguna Resmi • Siap Cetak A4 / PDF</span>

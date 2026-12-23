@@ -4,31 +4,29 @@ import {
   Building2,
   BookOpenCheck,
   SlidersHorizontal,
-  Database,
   CheckCircle2,
   AlertTriangle,
-  HardDrive,
   Home,
   Settings2,
-  ArrowLeft,
   BookOpen,
   X,
 } from 'lucide-react';
 import { useKost } from '../context/KostContext';
 import IconBadge from './IconBadge';
-import { formatRp } from '../utils/formatters';
 
 const NAV_ITEMS = [
-  { id: 'dashboard', label: 'Dashboard & KOST-Index', icon: Activity, tone: 'analytics' },
-  { id: 'operations', label: 'Operasional & Kamar', icon: Building2, tone: 'property' },
-  { id: 'accounting', label: 'Pusat Akuntansi', icon: BookOpenCheck, tone: 'finance' },
-  { id: 'simulator', label: 'Lab Simulator What-If', icon: SlidersHorizontal, tone: 'analytics' },
+  { id: 'dashboard', label: 'Dashboard', shortLabel: 'Dashboard', icon: Activity },
+  { id: 'operations', label: 'Operasional & Kamar', shortLabel: 'Kamar', icon: Building2 },
+  { id: 'accounting', label: 'Pusat Akuntansi', shortLabel: 'Akuntansi', icon: BookOpenCheck },
+  { id: 'simulator', label: 'Lab Simulator', shortLabel: 'Simulator', icon: SlidersHorizontal },
 ];
 
 export default function HeaderBar({ activeTab, onSelectTab, onBackToHome, onOpenGuide }) {
-  const { dashboard, reports, kostProfile, updateKostProfile, activeAction, seedDummyData } = useKost();
+  const { dashboard, kostProfile, updateKostProfile, resetAllToZero, activeAction } = useKost();
 
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [startFromZero, setStartFromZero] = useState(false);
+  const [confirmResetStep, setConfirmResetStep] = useState(false);
   const [profileForm, setProfileForm] = useState(() => ({
     kostName: kostProfile?.kostName || 'Rumah Kos Sejahtera',
     ownerName: kostProfile?.ownerName || 'Pemilik Kos',
@@ -46,115 +44,113 @@ export default function HeaderBar({ activeTab, onSelectTab, onBackToHome, onOpen
     });
   }, [kostProfile]);
 
-  const bs = reports?.balanceSheet;
-  const isBalanced = bs ? bs.isBalanced : true;
+  useEffect(() => {
+    if (!isProfileModalOpen) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsProfileModalOpen(false);
+        setStartFromZero(false);
+        setConfirmResetStep(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isProfileModalOpen]);
+
   const overdueRoomsCount = dashboard?.kpis?.overdueRoomsCount || 0;
+
+  const openProfileModal = () => {
+    setStartFromZero(false);
+    setConfirmResetStep(false);
+    setIsProfileModalOpen(true);
+  };
+
+  const closeProfileModal = () => {
+    setIsProfileModalOpen(false);
+    setStartFromZero(false);
+    setConfirmResetStep(false);
+  };
 
   const handleSaveProfile = (e) => {
     e.preventDefault();
-    const res = updateKostProfile(profileForm);
+    if (startFromZero && !confirmResetStep) {
+      setConfirmResetStep(true);
+      return;
+    }
+
+    const res = startFromZero ? resetAllToZero(profileForm) : updateKostProfile(profileForm);
     if (res.ok) {
-      setIsProfileModalOpen(false);
+      closeProfileModal();
     }
   };
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/95 text-slate-800 backdrop-blur-md print:hidden">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-          {/* Brand KELOLAKOSTT + Identitas Properti Kos Aktif + Balance Sheet Integrity Pill */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="group flex items-center gap-3">
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[#00AB6B] font-display text-base font-extrabold text-white shadow-sm transition-transform duration-200 group-hover:scale-105">
-                K
-              </span>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-display text-base font-extrabold tracking-tight text-slate-800">
-                    KELOLAKOSTT
-                  </span>
-                  <span className="text-slate-300">•</span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E8F8F2] px-2.5 py-0.5 text-xs font-bold text-[#008754]">
-                    <Home strokeWidth={2.2} className="h-3 w-3 shrink-0 text-[#00AB6B]" />
-                    {kostProfile?.kostName || 'Rumah Kos Sejahtera'}
-                  </span>
-                </div>
-                <p className="hidden text-[11px] text-slate-500 sm:block">
-                  Sistem Informasi Akuntansi Akrual &amp; Simulasi Keuangan Rumah Kos
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setIsProfileModalOpen(true)}
-              className="group inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-1.5 font-mono text-[11px] font-semibold text-slate-700 transition-all duration-200 hover:border-[#00AB6B]/40 hover:bg-[#E8F8F2] hover:text-[#008754] active:scale-95"
-            >
-              <Settings2
-                strokeWidth={2.2}
-                className="h-3.5 w-3.5 text-sky-600 transition-transform duration-200 group-hover:scale-110"
-              />
-              Atur Profil Kos
-            </button>
-
-            {/* Global Balance Sheet Integrity Badge */}
-            {isBalanced ? (
-              <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#E8F8F2] px-3 py-1.5 font-mono text-[11px] font-bold text-[#008754] tabular-nums">
-                <CheckCircle2 strokeWidth={2.2} className="h-3.5 w-3.5 text-[#00AB6B]" />
-                NERACA SEIMBANG (BALANCE) • Selisih {formatRp(bs?.difference ?? 0)}
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 px-3 py-1.5 font-mono text-[11px] font-bold text-rose-600 tabular-nums">
-                <AlertTriangle strokeWidth={2.2} className="h-3.5 w-3.5 text-rose-500" />
-                SELISIH NERACA: {formatRp(bs?.difference ?? 0)}
-              </span>
-            )}
-          </div>
-
-          {/* Guide, Back to Landing & Demo Reset Control */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={onOpenGuide}
-              className="group inline-flex items-center gap-1.5 rounded-xl border border-[#C8EFE0] bg-[#E8F8F2] px-3 py-1.5 font-mono text-[11px] font-bold text-[#008754] transition-all duration-200 hover:bg-[#00AB6B] hover:text-white active:scale-95"
-            >
-              <BookOpen
-                strokeWidth={2.2}
-                className="h-3.5 w-3.5 transition-transform duration-200 group-hover:scale-110"
-              />
-              Panduan Pengguna (PDF)
-            </button>
-
+      <header className="ramp-nav-glass sticky top-0 z-40 border-b border-[#e5e7eb] bg-[#ffffff]/95 text-[#0c0a08] backdrop-blur-sm print:hidden">
+        {/* Top Row: Brand Logo + Active Kost Name + Atur Profil Kos */}
+        <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-2 px-4 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={onBackToHome}
-              className="group inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3 py-1.5 font-mono text-[11px] font-semibold text-slate-600 transition-all duration-200 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800 active:scale-95"
+              title="Kembali ke Beranda"
+              aria-label="KELOLAKOSTT, kembali ke beranda"
+              className="inline-flex min-h-[44px] min-w-0 items-center gap-2.5 rounded-[6px] pr-1 text-left transition-colors hover:bg-[#f4f2f0]"
             >
-              <ArrowLeft
-                strokeWidth={2.2}
-                className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-x-0.5"
-              />
-              ← Kembali ke Beranda
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-[#1a1919] text-[14px] text-[#e4f222]">
+                K
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[14px] tracking-[-0.01em] text-[#0c0a08] sm:inline sm:text-[16px]">
+                  KELOLAKOSTT
+                </span>
+                <span className="block truncate text-[12px] text-[#6d6c6b] sm:hidden">
+                  {kostProfile?.kostName || 'Rumah Kos Sejahtera'}
+                </span>
+              </span>
             </button>
+
+            <span className="hidden shrink-0 text-[#d3d3d3] sm:inline" aria-hidden="true">
+              /
+            </span>
+
+            <span className="hidden truncate text-[14px] text-[#6d6c6b] sm:inline">
+              {kostProfile?.kostName || 'Rumah Kos Sejahtera'}
+            </span>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            {onOpenGuide && (
+              <button
+                type="button"
+                onClick={onOpenGuide}
+                aria-label="Buka Panduan Pengguna"
+                className="inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-[6px] border border-[#e5e7eb] bg-[#ffffff] text-[13px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0] sm:w-auto sm:px-3"
+              >
+                <BookOpen strokeWidth={1.75} className="h-4 w-4 text-[#6d6c6b]" aria-hidden="true" />
+                <span className="hidden sm:inline">Panduan</span>
+              </button>
+            )}
 
             <button
               type="button"
-              onClick={seedDummyData}
-              disabled={Boolean(activeAction)}
-              className="group inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2 text-xs font-semibold text-slate-700 transition-all duration-200 hover:bg-slate-200 active:scale-95 disabled:opacity-60"
+              onClick={openProfileModal}
+              aria-label="Atur Profil Kos"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] border border-[#0c0a08] bg-transparent px-3 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0] sm:px-3.5"
             >
-              <Database
-                strokeWidth={2.2}
-                className="h-3.5 w-3.5 text-slate-600 transition-transform duration-200 group-hover:scale-110"
-              />
-              <span>Isi Data Dummy 10 Kamar</span>
+              <Settings2 strokeWidth={1.75} className="h-4 w-4 text-[#0c0a08]" aria-hidden="true" />
+              <span className="sm:hidden">Profil Kos</span>
+              <span className="hidden sm:inline">Atur Profil Kos</span>
             </button>
           </div>
         </div>
 
-        {/* Crisp White Pill Navigation Bar */}
-        <nav className="border-t border-slate-200/70 bg-white">
-          <div className="mx-auto flex max-w-7xl items-center gap-2 overflow-x-auto px-4 py-2 sm:px-6">
+        {/* Desktop & Tablet Navigation Bar (4 Main Tabs) */}
+        <nav
+          aria-label="Navigasi Utama"
+          className="hidden border-t border-[#e5e7eb] bg-[#ffffff] md:block"
+        >
+          <div className="mx-auto flex max-w-[1200px] items-center gap-2 px-4 py-2 sm:px-6">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
@@ -164,30 +160,24 @@ export default function HeaderBar({ activeTab, onSelectTab, onBackToHome, onOpen
                   key={item.id}
                   type="button"
                   onClick={() => onSelectTab(item.id)}
-                  className={`group relative inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all duration-200 active:scale-95 sm:text-sm ${
+                  aria-current={active ? 'page' : undefined}
+                  className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-[6px] px-4 text-[14px] transition-colors ${
                     active
-                      ? 'bg-[#E8F8F2] text-[#008754]'
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                      ? 'bg-[#e4f222] text-[#0c0a08]'
+                      : 'text-[#6d6c6b] hover:bg-[#f4f2f0] hover:text-[#0c0a08]'
                   }`}
                 >
-                  <span
-                    className={`inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors duration-200 ${
-                      active
-                        ? 'bg-[#00AB6B] text-white'
-                        : 'bg-slate-100 text-slate-500 group-hover:bg-[#E8F8F2] group-hover:text-[#00AB6B]'
-                    }`}
-                  >
-                    <Icon
-                      strokeWidth={2.2}
-                      className="h-3.5 w-3.5 transition-transform duration-200 group-hover:scale-110"
-                    />
-                  </span>
+                  <Icon
+                    strokeWidth={1.75}
+                    className={`h-4 w-4 ${active ? 'text-[#0c0a08]' : 'text-[#6d6c6b]'}`}
+                    aria-hidden="true"
+                  />
                   <span>{item.label}</span>
                   {showOverdueDot && (
-                    <span className="relative ml-0.5 inline-flex h-2.5 w-2.5" title={`${overdueRoomsCount} kamar menunggak`}>
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
-                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
-                    </span>
+                    <span
+                      className="ml-0.5 inline-flex h-2 w-2 rounded-[2px] bg-[#0c0a08]"
+                      title={`${overdueRoomsCount} kamar menunggak`}
+                    />
                   )}
                 </button>
               );
@@ -196,52 +186,87 @@ export default function HeaderBar({ activeTab, onSelectTab, onBackToHome, onOpen
         </nav>
       </header>
 
-      {/* ====================================================================
-          MODAL "ATUR PROFIL KOS" (Identitas Properti Pemilik -> Kuitansi/BA/WA/PDF)
-         ==================================================================== */}
+      {/* Mobile Bottom Navigation Bar (4 Main Tabs, >= 44px Tap Targets, Safe Area) */}
+      <nav
+        aria-label="Navigasi Utama Seluler"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-[#e5e7eb] bg-[#ffffff] pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
+      >
+        <div className="grid grid-cols-4 gap-1 px-2 py-1.5">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            const showOverdueDot = item.id === 'operations' && overdueRoomsCount > 0;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onSelectTab(item.id)}
+                aria-current={active ? 'page' : undefined}
+                className={`relative flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-[6px] px-1 text-[11px] transition-colors ${
+                  active ? 'bg-[#e4f222] text-[#0c0a08]' : 'text-[#6d6c6b] hover:bg-[#f4f2f0]'
+                }`}
+              >
+                <span className="relative">
+                  <Icon
+                    strokeWidth={1.75}
+                    className={`h-4 w-4 ${active ? 'text-[#0c0a08]' : 'text-[#6d6c6b]'}`}
+                    aria-hidden="true"
+                  />
+                  {showOverdueDot && (
+                    <span className="absolute -right-1 -top-1 h-2 w-2 rounded-[2px] bg-[#0c0a08]" />
+                  )}
+                </span>
+                <span className="truncate">{item.shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Modal "Atur Profil Kos" + Checkbox Reset Data Bersih (Rp 0) */}
       {isProfileModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[2px] print:hidden"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0c0a08]/50 p-4 backdrop-blur-[2px] print:hidden"
           role="dialog"
           aria-modal="true"
           aria-labelledby="kostProfileModalTitle"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeProfileModal();
+          }}
         >
           <form
             onSubmit={handleSaveProfile}
-            className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xl"
+            className="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-[16px] border border-[#e5e7eb] bg-[#ffffff]"
           >
-            <div className="flex items-start justify-between gap-3 border-b border-slate-200/75 bg-[#F8FAFC] px-5 py-4">
-              <div className="group flex items-center gap-3">
+            <div className="flex items-start justify-between gap-3 border-b border-[#e5e7eb] bg-[#f4f2f0] px-6 py-4">
+              <div className="flex items-center gap-3">
                 <IconBadge icon={Home} tone="property" size="md" />
                 <div>
-                  <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#008754]">
-                    IDENTITAS PROPERTI KOS • KELOLAKOSTT
-                  </span>
-                  <h3 id="kostProfileModalTitle" className="mt-0.5 font-display text-lg font-bold text-slate-800">
-                    Atur Profil Kos Pemilik
+                  <p className="ramp-caption text-[#6d6c6b]">IDENTITAS PROPERTI</p>
+                  <h3
+                    id="kostProfileModalTitle"
+                    className="text-[20px] leading-[1.3] text-[#0c0a08]"
+                  >
+                    Atur Profil Kos
                   </h3>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => setIsProfileModalOpen(false)}
-                className="rounded-xl border border-slate-200 bg-white p-1.5 text-slate-500 transition-all duration-200 hover:text-slate-800 active:scale-95"
+                onClick={closeProfileModal}
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] border border-[#e5e7eb] bg-[#ffffff] text-[#6d6c6b] transition-colors hover:bg-[#f4f2f0] hover:text-[#0c0a08]"
                 aria-label="Tutup modal profil kos"
               >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="space-y-3.5 p-5 text-xs">
-              <p className="rounded-xl bg-[#E8F8F2] p-3 text-[11px] leading-relaxed text-[#008754]">
-                Data profil ini otomatis ditampilkan pada header aplikasi, kop{' '}
-                <strong>Kuitansi Digital</strong>, <strong>Berita Acara Checkout</strong>,{' '}
-                <strong>Laporan Keuangan Cetak/PDF</strong>, serta tanda tangan{' '}
-                <strong>Pengingat WhatsApp</strong>.
-              </p>
-
+            <div className="flex-1 space-y-4 overflow-y-auto p-6 text-[14px]">
               <div>
-                <label htmlFor="kostNameInput" className="mb-1 block font-semibold text-slate-700">
+                <label
+                  htmlFor="kostNameInput"
+                  className="ramp-caption mb-1 block text-[#6d6c6b]"
+                >
                   Nama Properti Kos
                 </label>
                 <input
@@ -249,29 +274,41 @@ export default function HeaderBar({ activeTab, onSelectTab, onBackToHome, onOpen
                   type="text"
                   required
                   value={profileForm.kostName}
-                  onChange={(e) => setProfileForm((f) => ({ ...f, kostName: e.target.value }))}
+                  onChange={(e) => {
+                    setProfileForm((f) => ({ ...f, kostName: e.target.value }));
+                    setConfirmResetStep(false);
+                  }}
                   placeholder="cth. Rumah Kos Sejahtera"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-800 focus:border-[#00AB6B] focus:outline-none focus:ring-2 focus:ring-[#E8F8F2]"
+                  className="min-h-[44px] w-full rounded-[10px] border border-[#d3d3d3] bg-[#ffffff] px-3.5 py-2 text-[14px] text-[#0c0a08] focus:border-[#0c0a08] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label htmlFor="ownerNameInput" className="mb-1 block font-semibold text-slate-700">
-                  Nama Pemilik / Pengelola Kos
+                <label
+                  htmlFor="ownerNameInput"
+                  className="ramp-caption mb-1 block text-[#6d6c6b]"
+                >
+                  Nama Pemilik / Pengelola
                 </label>
                 <input
                   id="ownerNameInput"
                   type="text"
                   required
                   value={profileForm.ownerName}
-                  onChange={(e) => setProfileForm((f) => ({ ...f, ownerName: e.target.value }))}
+                  onChange={(e) => {
+                    setProfileForm((f) => ({ ...f, ownerName: e.target.value }));
+                    setConfirmResetStep(false);
+                  }}
                   placeholder="cth. Bapak Hendra Wijaya"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-800 focus:border-[#00AB6B] focus:outline-none focus:ring-2 focus:ring-[#E8F8F2]"
+                  className="min-h-[44px] w-full rounded-[10px] border border-[#d3d3d3] bg-[#ffffff] px-3.5 py-2 text-[14px] text-[#0c0a08] focus:border-[#0c0a08] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label htmlFor="kostAddressInput" className="mb-1 block font-semibold text-slate-700">
+                <label
+                  htmlFor="kostAddressInput"
+                  className="ramp-caption mb-1 block text-[#6d6c6b]"
+                >
                   Alamat Lengkap Kos
                 </label>
                 <input
@@ -279,14 +316,20 @@ export default function HeaderBar({ activeTab, onSelectTab, onBackToHome, onOpen
                   type="text"
                   required
                   value={profileForm.kostAddress}
-                  onChange={(e) => setProfileForm((f) => ({ ...f, kostAddress: e.target.value }))}
+                  onChange={(e) => {
+                    setProfileForm((f) => ({ ...f, kostAddress: e.target.value }));
+                    setConfirmResetStep(false);
+                  }}
                   placeholder="cth. Jl. Merdeka No. 10, Bandung"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-800 focus:border-[#00AB6B] focus:outline-none focus:ring-2 focus:ring-[#E8F8F2]"
+                  className="min-h-[44px] w-full rounded-[10px] border border-[#d3d3d3] bg-[#ffffff] px-3.5 py-2 text-[14px] text-[#0c0a08] focus:border-[#0c0a08] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label htmlFor="kostPhoneInput" className="mb-1 block font-semibold text-slate-700">
+                <label
+                  htmlFor="kostPhoneInput"
+                  className="ramp-caption mb-1 block text-[#6d6c6b]"
+                >
                   No. Telepon / WhatsApp Pengelola
                 </label>
                 <input
@@ -294,30 +337,87 @@ export default function HeaderBar({ activeTab, onSelectTab, onBackToHome, onOpen
                   type="text"
                   required
                   value={profileForm.kostPhone}
-                  onChange={(e) => setProfileForm((f) => ({ ...f, kostPhone: e.target.value }))}
+                  onChange={(e) => {
+                    setProfileForm((f) => ({ ...f, kostPhone: e.target.value }));
+                    setConfirmResetStep(false);
+                  }}
                   placeholder="cth. 0812-3456-7890"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 font-mono text-xs text-slate-800 focus:border-[#00AB6B] focus:outline-none focus:ring-2 focus:ring-[#E8F8F2]"
+                  className="min-h-[44px] w-full rounded-[10px] border border-[#d3d3d3] bg-[#ffffff] px-3.5 py-2 text-[14px] text-[#0c0a08] tabular-nums focus:border-[#0c0a08] focus:outline-none"
                 />
               </div>
+
+              {/* Checkbox Reset Data Bersih (Rp 0) */}
+              <div className="rounded-[12px] bg-[#f4f2f0] p-4">
+                <label
+                  htmlFor="resetAllToZeroCheckbox"
+                  className="flex min-h-[44px] items-start gap-3 text-[13px] text-[#0c0a08]"
+                >
+                  <input
+                    id="resetAllToZeroCheckbox"
+                    type="checkbox"
+                    checked={startFromZero}
+                    onChange={(e) => {
+                      setStartFromZero(e.target.checked);
+                      setConfirmResetStep(false);
+                    }}
+                    className="mt-0.5 h-5 w-5 shrink-0 rounded-[4px] border-[#0c0a08] accent-[#1a1919]"
+                  />
+                  <span className="leading-snug">
+                    Mulai dari nol (hapus seluruh data kamar, penghuni, &amp; jurnal ke Rp 0)
+                  </span>
+                </label>
+                <p className="mt-1.5 pl-8 text-[12px] leading-relaxed text-[#6d6c6b]">
+                  Centang jika ini adalah profil kos baru. Biarkan kosong jika hanya mengedit
+                  nama/alamat kos yang sedang berjalan.
+                </p>
+              </div>
+
+              {/* Inline Confirmation Prompt when Reset is Checked */}
+              {confirmResetStep && startFromZero && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-3 rounded-[12px] border border-[#0c0a08] bg-[#1a1919] p-4 text-[13px] text-[#ffffff]"
+                >
+                  <AlertTriangle
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[#e4f222]"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <p className="text-[14px] text-[#e4f222]">Konfirmasi Reset Data ke Rp 0</p>
+                    <p className="mt-1 leading-relaxed text-[#ffffff]/85">
+                      Seluruh daftar kamar, penghuni, kuitansi, riwayat checkout, dan saldo 14 akun
+                      CoA akan dikosongkan ke Rp 0 untuk profil{' '}
+                      {profileForm.kostName || 'kos baru'}. Klik tombol konfirmasi di bawah untuk
+                      melanjutkan.
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-slate-200/75 bg-[#F8FAFC] px-5 py-3.5">
+            <div className="flex items-center justify-end gap-2.5 border-t border-[#e5e7eb] bg-[#f4f2f0] px-6 py-4">
               <button
                 type="button"
-                onClick={() => setIsProfileModalOpen(false)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 transition-all duration-200 hover:text-slate-800 active:scale-95"
+                onClick={
+                  confirmResetStep ? () => setConfirmResetStep(false) : closeProfileModal
+                }
+                className="inline-flex min-h-[44px] items-center rounded-[6px] border border-[#0c0a08] bg-transparent px-4 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#ffffff]"
               >
-                Batal
+                {confirmResetStep ? 'Kembali' : 'Batal'}
               </button>
               <button
                 type="submit"
-                className="group inline-flex items-center gap-1.5 rounded-xl bg-[#00AB6B] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#00945C] active:scale-95"
+                disabled={Boolean(activeAction)}
+                className={`inline-flex min-h-[44px] items-center gap-2 rounded-[6px] px-5 text-[13px] transition-colors disabled:opacity-50 ${
+                  confirmResetStep
+                    ? 'bg-[#1a1919] text-[#e4f222] hover:bg-[#0c0a08]'
+                    : 'bg-[#e4f222] text-[#0c0a08] hover:bg-[#d6e41c]'
+                }`}
               >
-                <CheckCircle2
-                  strokeWidth={2.2}
-                  className="h-4 w-4 transition-transform duration-200 group-hover:scale-110"
-                />
-                Simpan Profil Kos
+                <CheckCircle2 strokeWidth={1.75} className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  {confirmResetStep ? 'Ya, Reset ke Rp 0 & Simpan' : 'Simpan Profil Kos'}
+                </span>
               </button>
             </div>
           </form>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { X, Copy, Printer, CheckCircle2, Building2 } from 'lucide-react';
 import {
   buildReceiptWhatsAppSummary,
@@ -27,6 +27,14 @@ async function copyToClipboardSafe(text) {
 export default function PaymentReceiptModal({ receipt, onClose, onShowToast }) {
   const { kostProfile } = useKost();
   const profile = kostProfile || DEFAULT_KOST_PROFILE;
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
 
   if (!receipt) return null;
 
@@ -57,7 +65,7 @@ export default function PaymentReceiptModal({ receipt, onClose, onShowToast }) {
       aria-modal="true"
       aria-labelledby="receiptModalTitle"
     >
-      <div className="w-full max-w-xl overflow-hidden rounded-lg border border-ink bg-white print:max-w-none print:rounded-none print:border-2">
+      <div className="w-full max-w-xl overflow-hidden rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] print:max-w-none print:rounded-none print:border-2 print:border-[#0c0a08]">
         {/* Top Modal Bar (Hidden on Print) */}
         <div className="flex items-center justify-between border-b border-hairline bg-alabaster px-5 py-3 print:hidden">
           <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-emerald-forest">
@@ -200,26 +208,26 @@ export default function PaymentReceiptModal({ receipt, onClose, onShowToast }) {
 
             {/* Stempel Visual Resmi "LUNAS" */}
             <div
-              className="select-none rounded border-2 border-emerald-forest bg-emerald-soft/70 px-5 py-2 text-center shadow-sm"
+              className="select-none rounded-[6px] border-2 border-[#0c0a08] bg-[#f4f2f0] px-5 py-2 text-center print:bg-white"
               style={{ transform: 'rotate(-5deg)' }}
             >
-              <div className="flex items-center justify-center gap-1 font-mono text-lg font-extrabold tracking-widest text-emerald-forest">
-                <CheckCircle2 className="h-4 w-4" />
+              <div className="flex items-center justify-center gap-1 text-[18px] tracking-widest text-[#0c0a08]">
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                 LUNAS
               </div>
-              <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-emerald-forest">
-                VERIFIED • KELOLAKOSTT
+              <span className="ramp-caption block text-[#6d6c6b]">
+                VERIFIED · KELOLAKOSTT
               </span>
             </div>
           </div>
         </article>
 
         {/* Action Buttons Footer (Hidden on Print) */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline bg-alabaster px-5 py-3.5 print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e5e7eb] bg-[#f4f2f0] px-5 py-3.5 print:hidden">
           <button
             type="button"
             onClick={onClose}
-            className="rounded border border-hairline-strong bg-white px-3.5 py-2 text-xs font-semibold text-ink-secondary hover:text-ink"
+            className="inline-flex min-h-[44px] items-center rounded-[6px] border border-[#0c0a08] bg-transparent px-3.5 text-[13px] text-[#0c0a08] hover:bg-[#ffffff]"
           >
             Tutup
           </button>
@@ -228,18 +236,18 @@ export default function PaymentReceiptModal({ receipt, onClose, onShowToast }) {
             <button
               type="button"
               onClick={handleCopyWaSummary}
-              className="inline-flex items-center gap-1.5 rounded border border-hairline-strong bg-white px-3.5 py-2 text-xs font-semibold text-ink transition hover:border-ink"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] border border-[#0c0a08] bg-[#ffffff] px-3.5 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0]"
             >
-              <Copy className="h-3.5 w-3.5 text-emerald-forest" />
+              <Copy className="h-3.5 w-3.5 text-[#0c0a08]" aria-hidden="true" />
               Salin Ringkasan ke WA
             </button>
 
             <button
               type="button"
               onClick={handlePrintReceipt}
-              className="inline-flex items-center gap-1.5 rounded bg-emerald-forest px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-hover"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] bg-[#e4f222] px-4 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#d6e41c]"
             >
-              <Printer className="h-3.5 w-3.5" />
+              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
               Cetak / Simpan PDF
             </button>
           </div>
