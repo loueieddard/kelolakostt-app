@@ -1,0 +1,250 @@
+import React from 'react';
+import { X, Copy, Printer, CheckCircle2, Building2 } from 'lucide-react';
+import {
+  buildReceiptWhatsAppSummary,
+  DEFAULT_KOST_PROFILE,
+  numberToTerbilangId,
+} from '../engine/kostEngine';
+import { useKost } from '../context/KostContext';
+import { formatRp } from '../utils/formatters';
+
+async function copyToClipboardSafe(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.style.position = 'fixed';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.focus();
+  textarea.select();
+  document.execCommand('copy');
+  document.body.removeChild(textarea);
+}
+
+export default function PaymentReceiptModal({ receipt, onClose, onShowToast }) {
+  const { kostProfile } = useKost();
+  const profile = kostProfile || DEFAULT_KOST_PROFILE;
+
+  if (!receipt) return null;
+
+  const terbilangText = numberToTerbilangId(receipt.totalPaid);
+
+  const handleCopyWaSummary = async () => {
+    const text = buildReceiptWhatsAppSummary(receipt, profile);
+    if (!text) return;
+    try {
+      await copyToClipboardSafe(text);
+      onShowToast?.(
+        'success',
+        `Ringkasan kuitansi ${receipt.receiptNumber} berhasil disalin untuk WhatsApp.`
+      );
+    } catch {
+      onShowToast?.('error', 'Gagal menyalin ringkasan kuitansi ke clipboard.');
+    }
+  };
+
+  const handlePrintReceipt = () => {
+    window.print();
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4 print:static print:block print:bg-transparent print:p-0"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="receiptModalTitle"
+    >
+      <div className="w-full max-w-xl overflow-hidden rounded-lg border border-ink bg-white print:max-w-none print:rounded-none print:border-2">
+        {/* Top Modal Bar (Hidden on Print) */}
+        <div className="flex items-center justify-between border-b border-hairline bg-alabaster px-5 py-3 print:hidden">
+          <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-emerald-forest">
+            KUITANSI PEMBAYARAN DIGITAL RESMI
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded border border-hairline-strong bg-white p-1.5 text-ink-secondary hover:text-ink"
+            aria-label="Tutup modal kuitansi"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Printable Official Receipt Sheet */}
+        <article className="relative p-6 sm:p-7 print:p-8">
+          {/* Kop Identitas Kos */}
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-ink pb-4">
+            <div className="flex items-start gap-3">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded border border-ink bg-alabaster font-display text-lg font-extrabold text-ink">
+                <Building2 className="h-5 w-5 text-emerald-forest" />
+              </span>
+              <div>
+                <h2
+                  id="receiptModalTitle"
+                  className="font-display text-xl font-extrabold tracking-tight text-ink"
+                >
+                  {profile.kostName}
+                </h2>
+                <p className="text-xs text-ink-secondary">
+                  {profile.kostAddress} • Telp/WA: {profile.kostPhone}
+                </p>
+                <p className="font-mono text-[10.5px] text-ink-muted">
+                  Pengelola: {profile.ownerName} • <strong className="text-emerald-forest">Dikelola dengan KELOLAKOSTT</strong>
+                </p>
+              </div>
+            </div>
+
+            <div className="text-left font-mono sm:text-right">
+              <span className="block text-[10px] font-bold uppercase tracking-wider text-ink-muted">
+                NOMOR KUITANSI
+              </span>
+              <strong className="text-sm font-bold text-ink">{receipt.receiptNumber}</strong>
+              <span className="mt-0.5 block text-[11px] text-ink-secondary">
+                Tgl Bayar: {receipt.paymentDate}
+              </span>
+            </div>
+          </div>
+
+          {/* Info Penyewa & Kamar */}
+          <div className="mt-5 grid grid-cols-1 gap-3 rounded border border-hairline bg-alabaster p-4 text-xs sm:grid-cols-2">
+            <div>
+              <span className="block font-mono text-[10px] uppercase text-ink-muted">
+                Diterima Dari (Penyewa)
+              </span>
+              <strong className="mt-0.5 block text-sm font-bold text-ink">
+                {receipt.tenantName}
+              </strong>
+              {receipt.tenantPhone && (
+                <span className="font-mono text-[11px] text-ink-secondary">
+                  WA: {receipt.tenantPhone}
+                </span>
+              )}
+            </div>
+
+            <div>
+              <span className="block font-mono text-[10px] uppercase text-ink-muted">
+                Unit Kamar &amp; Metode Bayar
+              </span>
+              <strong className="mt-0.5 block font-mono text-sm font-bold text-ink">
+                Kamar {receipt.roomNumber} ({receipt.roomType || 'STANDAR'})
+              </strong>
+              <span className="font-mono text-[11px] text-ink-secondary">
+                Metode: {receipt.paymentMethod || 'Transfer / Tunai'}
+              </span>
+            </div>
+
+            <div className="border-t border-hairline pt-2 sm:col-span-2">
+              <span className="font-mono text-[10px] uppercase text-ink-muted">
+                Untuk Pembayaran Periode:{' '}
+              </span>
+              <strong className="font-mono text-xs text-ink">{receipt.billingPeriod}</strong>
+            </div>
+          </div>
+
+          {/* Tabel Rincian Pembayaran */}
+          <div className="mt-5 overflow-hidden rounded border border-hairline">
+            <table className="w-full border-collapse text-left text-xs tabular-nums">
+              <thead>
+                <tr className="border-b border-hairline bg-alabaster font-mono text-[10.5px] uppercase text-ink-muted">
+                  <th className="px-4 py-2.5">Rincian Komponen</th>
+                  <th className="px-4 py-2.5 text-right">Nominal (Rp)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-hairline">
+                <tr>
+                  <td className="px-4 py-2.5 font-medium text-ink">
+                    Sewa Pokok Kamar ({receipt.roomNumber})
+                  </td>
+                  <td className="px-4 py-2.5 text-right font-mono font-semibold text-ink">
+                    {formatRp(receipt.baseRentAmount)}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-2.5 text-ink-secondary">
+                    Denda Keterlambatan Sewa
+                  </td>
+                  <td className="px-4 py-2.5 text-right font-mono text-ink-secondary">
+                    {Number(receipt.lateFeePaid) > 0
+                      ? formatRp(receipt.lateFeePaid)
+                      : 'Rp 0 (Tepat Waktu / Bebas Denda)'}
+                  </td>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-ink bg-emerald-soft font-mono text-sm font-bold text-emerald-forest">
+                  <td className="px-4 py-3">TOTAL PEMBAYARAN DITERIMA</td>
+                  <td className="px-4 py-3 text-right">{formatRp(receipt.totalPaid)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          {/* Terbilang & Stempel Visual LUNAS */}
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-dashed border-hairline pt-4">
+            <div className="max-w-xs text-xs">
+              <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-ink-muted">
+                TERBILANG:
+              </span>
+              <p className="mt-0.5 italic font-medium text-ink">
+                &ldquo;{terbilangText}&rdquo;
+              </p>
+              {receipt.journalId && (
+                <span className="mt-1.5 inline-block font-mono text-[10px] text-ink-muted">
+                  Ref Buku Besar: #JRN-{String(receipt.journalId).padStart(4, '0')} (Akun 101 Kas)
+                </span>
+              )}
+            </div>
+
+            {/* Stempel Visual Resmi "LUNAS" */}
+            <div
+              className="select-none rounded border-2 border-emerald-forest bg-emerald-soft/70 px-5 py-2 text-center shadow-sm"
+              style={{ transform: 'rotate(-5deg)' }}
+            >
+              <div className="flex items-center justify-center gap-1 font-mono text-lg font-extrabold tracking-widest text-emerald-forest">
+                <CheckCircle2 className="h-4 w-4" />
+                LUNAS
+              </div>
+              <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-emerald-forest">
+                VERIFIED • KELOLAKOSTT
+              </span>
+            </div>
+          </div>
+        </article>
+
+        {/* Action Buttons Footer (Hidden on Print) */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline bg-alabaster px-5 py-3.5 print:hidden">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded border border-hairline-strong bg-white px-3.5 py-2 text-xs font-semibold text-ink-secondary hover:text-ink"
+          >
+            Tutup
+          </button>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCopyWaSummary}
+              className="inline-flex items-center gap-1.5 rounded border border-hairline-strong bg-white px-3.5 py-2 text-xs font-semibold text-ink transition hover:border-ink"
+            >
+              <Copy className="h-3.5 w-3.5 text-emerald-forest" />
+              Salin Ringkasan ke WA
+            </button>
+
+            <button
+              type="button"
+              onClick={handlePrintReceipt}
+              className="inline-flex items-center gap-1.5 rounded bg-emerald-forest px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-hover"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              Cetak / Simpan PDF
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

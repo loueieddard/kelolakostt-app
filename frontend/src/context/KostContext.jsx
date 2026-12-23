@@ -7,13 +7,23 @@ import React, {
   useState,
 } from 'react';
 import {
+  applyAddBulkRooms,
+  applyAddRoom,
   applyAssessLateFee,
   applyCheckIn,
   applyCheckOut,
+  applyDeleteRoom,
+  applyMarkCheckoutRefundTransferred,
   applyMonthlyClosing,
+  applyOwnerDraw,
   applyRecordExpense,
   applyRecordRentPayment,
   applyRoomCheckout,
+  applyUpdateCashAllocationRules,
+  applyUpdateKostProfile,
+  applyUpdateLateFeePolicy,
+  applyUpdateRoomSpecsAndPricing,
+  computeCashAllocation,
   computeDashboardAnalytics,
   computeEnrichedRooms,
   computeEnrichedTenants,
@@ -22,6 +32,9 @@ import {
   computeWhatIfSimulation,
   createSeededState,
   loadInitialState,
+  normalizeCashAllocationRules,
+  normalizeKostProfile,
+  normalizeLateFeePolicy,
   saveStateToStorage,
 } from '../engine/kostEngine';
 import { generateFinancialStatements as computeStatementsForPeriod } from '../utils/financialReports';
@@ -81,6 +94,222 @@ export function KostProvider({ children }) {
     [ledgerState, reports]
   );
 
+  const kostProfile = useMemo(
+    () => normalizeKostProfile(ledgerState.kostProfile),
+    [ledgerState.kostProfile]
+  );
+
+  const cashAllocationRules = useMemo(
+    () => normalizeCashAllocationRules(ledgerState.cashAllocationRules),
+    [ledgerState.cashAllocationRules]
+  );
+
+  const cashAllocation = useMemo(
+    () => computeCashAllocation(reports, cashAllocationRules, ledgerState.journals),
+    [reports, cashAllocationRules, ledgerState.journals]
+  );
+
+  const lateFeePolicy = useMemo(
+    () => normalizeLateFeePolicy(ledgerState.lateFeePolicy),
+    [ledgerState.lateFeePolicy]
+  );
+
+  /**
+   * Identitas Properti Kos Pemilik (`kostProfile`)
+   */
+  const updateKostProfile = useCallback(
+    (newProfile) => {
+      setActiveAction('kost_profile');
+      setError(null);
+      try {
+        const result = applyUpdateKostProfile(ledgerState, newProfile);
+        commitState(result.nextState);
+        showToast('success', result.message);
+        return { ok: true, kostProfile: result.kostProfile };
+      } catch (err) {
+        setError(err.message);
+        showToast('error', err.message);
+        return { ok: false, error: err.message };
+      } finally {
+        setActiveAction(null);
+      }
+    },
+    [ledgerState, commitState, showToast]
+  );
+
+  /**
+   * Manajemen Dinamis Kamar: Tambah 1 Kamar (`addRoom`)
+   */
+  const addRoom = useCallback(
+    (roomData) => {
+      setActiveAction('add_room');
+      setError(null);
+      try {
+        const result = applyAddRoom(ledgerState, roomData);
+        commitState(result.nextState);
+        showToast('success', result.message);
+        return { ok: true, room: result.room };
+      } catch (err) {
+        setError(err.message);
+        showToast('error', err.message);
+        return { ok: false, error: err.message };
+      } finally {
+        setActiveAction(null);
+      }
+    },
+    [ledgerState, commitState, showToast]
+  );
+
+  /**
+   * Manajemen Dinamis Kamar: Tambah Banyak Kamar Sekaligus (`addBulkRooms`)
+   */
+  const addBulkRooms = useCallback(
+    (bulkData) => {
+      setActiveAction('add_bulk_rooms');
+      setError(null);
+      try {
+        const result = applyAddBulkRooms(ledgerState, bulkData);
+        commitState(result.nextState);
+        showToast('success', result.message);
+        return { ok: true, rooms: result.rooms };
+      } catch (err) {
+        setError(err.message);
+        showToast('error', err.message);
+        return { ok: false, error: err.message };
+      } finally {
+        setActiveAction(null);
+      }
+    },
+    [ledgerState, commitState, showToast]
+  );
+
+  /**
+   * Manajemen Dinamis Kamar: Hapus Unit Kamar Kosong (`deleteRoom`)
+   */
+  const deleteRoom = useCallback(
+    (roomId) => {
+      setActiveAction('delete_room');
+      setError(null);
+      try {
+        const result = applyDeleteRoom(ledgerState, roomId);
+        commitState(result.nextState);
+        showToast('success', result.message);
+        return { ok: true, deletedRoom: result.deletedRoom };
+      } catch (err) {
+        setError(err.message);
+        showToast('error', err.message);
+        return { ok: false, error: err.message };
+      } finally {
+        setActiveAction(null);
+      }
+    },
+    [ledgerState, commitState, showToast]
+  );
+
+  /**
+   * PAKET B: Update konfigurasi persentase cadangan kas & target prive bulanan
+   */
+  const updateCashAllocationRules = useCallback(
+    (newRules) => {
+      setActiveAction('cash_rules');
+      setError(null);
+      try {
+        const result = applyUpdateCashAllocationRules(ledgerState, newRules);
+        commitState(result.nextState);
+        showToast('success', result.message);
+        return { ok: true, cashAllocationRules: result.cashAllocationRules };
+      } catch (err) {
+        setError(err.message);
+        showToast('error', err.message);
+        return { ok: false, error: err.message };
+      } finally {
+        setActiveAction(null);
+      }
+    },
+    [ledgerState, commitState, showToast]
+  );
+
+  /**
+   * PAKET B: Tandai pengembalian sisa deposit checkout sudah ditransfer
+   */
+  const markCheckoutRefundTransferred = useCallback(
+    (checkoutId) => {
+      setActiveAction('refund_transfer');
+      setError(null);
+      try {
+        const result = applyMarkCheckoutRefundTransferred(ledgerState, checkoutId);
+        commitState(result.nextState);
+        showToast('success', result.message);
+        return { ok: true, historyEntry: result.historyEntry };
+      } catch (err) {
+        setError(err.message);
+        showToast('error', err.message);
+        return { ok: false, error: err.message };
+      } finally {
+        setActiveAction(null);
+      }
+    },
+    [ledgerState, commitState, showToast]
+  );
+
+  /**
+   * PAKET B: Editor Spesifikasi Fasilitas & Harga Kamar (Aman Terhadap Kontrak Akrual)
+   */
+  const updateRoomSpecsAndPricing = useCallback(
+    (roomId, specData) => {
+      setActiveAction('room_edit');
+      setError(null);
+      try {
+        const result = applyUpdateRoomSpecsAndPricing(ledgerState, roomId, specData);
+        commitState(result.nextState);
+        showToast('success', result.message);
+        return {
+          ok: true,
+          room: result.room,
+          priceHistoryEntry: result.priceHistoryEntry,
+        };
+      } catch (err) {
+        setError(err.message);
+        showToast('error', err.message);
+        return { ok: false, error: err.message };
+      } finally {
+        setActiveAction(null);
+      }
+    },
+    [ledgerState, commitState, showToast]
+  );
+
+  /**
+   * Update aturan denda keterlambatan fleksibel (Grace Period, Denda Harian, Batas Maks %)
+   */
+  const updateLateFeePolicy = useCallback(
+    (newPolicy) => {
+      setActiveAction('policy');
+      setError(null);
+      try {
+        const result = applyUpdateLateFeePolicy(ledgerState, newPolicy);
+        commitState(result.nextState);
+        showToast('success', result.message);
+        return { ok: true, lateFeePolicy: result.lateFeePolicy };
+      } catch (err) {
+        setError(err.message);
+        showToast('error', err.message);
+        return { ok: false, error: err.message };
+      } finally {
+        setActiveAction(null);
+      }
+    },
+    [ledgerState, commitState, showToast]
+  );
+
+  /**
+   * TAHAP 4 + PAKET B: Selector rekomendasi alokasi kas aman (5 Kantong Kas Akrual)
+   */
+  const calculateCashAllocation = useCallback(
+    () => computeCashAllocation(reports, cashAllocationRules, ledgerState.journals),
+    [reports, cashAllocationRules, ledgerState.journals]
+  );
+
   /**
    * Reset & isi ulang data dummy 10 kamar + saldo awal + variasi jatuh tempo/menunggak + 1 tutup buku (Neraca Seimbang Rp 0)
    */
@@ -131,7 +360,12 @@ export function KostProvider({ children }) {
    * TAHAP 1: Catat Pembayaran Sewa (+ opsi denda keterlambatan) & posting jurnal otomatis
    */
   const recordRentPayment = useCallback(
-    (roomId, includeLateFee = true, customLateFeePerDay = null) => {
+    (
+      roomId,
+      includeLateFee = true,
+      customLateFeePerDay = null,
+      paymentMethod = 'Transfer / Tunai'
+    ) => {
       setActiveAction('payment');
       setError(null);
       try {
@@ -139,11 +373,12 @@ export function KostProvider({ children }) {
           ledgerState,
           roomId,
           includeLateFee,
-          customLateFeePerDay
+          customLateFeePerDay,
+          paymentMethod
         );
         commitState(result.nextState);
         showToast('success', result.message);
-        return { ok: true, summary: result.paymentSummary };
+        return { ok: true, summary: result.paymentSummary, receipt: result.receipt };
       } catch (err) {
         setError(err.message);
         showToast('error', err.message);
@@ -276,6 +511,34 @@ export function KostProvider({ children }) {
   );
 
   /**
+   * TAHAP 4: Pencatatan Penarikan Pribadi Pemilik / Prive (Debit 302 Prive / Kredit 101 Kas)
+   */
+  const recordOwnerDraw = useCallback(
+    (amount, notes = '') => {
+      setActiveAction('prive');
+      setError(null);
+      try {
+        const result = applyOwnerDraw(ledgerState, amount, notes);
+        commitState(result.nextState);
+        showToast('success', result.message);
+        return {
+          ok: true,
+          amountDrawn: result.amountDrawn,
+          remainingCash: result.remainingCash,
+          journal: result.journal,
+        };
+      } catch (err) {
+        setError(err.message);
+        showToast('error', err.message);
+        return { ok: false, error: err.message };
+      } finally {
+        setActiveAction(null);
+      }
+    },
+    [ledgerState, commitState, showToast]
+  );
+
+  /**
    * TAHAP 3: Selector terpusat laporan keuangan (Laba Rugi, Jembatan Akrual vs Kas, Arus Kas) per filter periode
    */
   const generateFinancialStatements = useCallback(
@@ -298,20 +561,37 @@ export function KostProvider({ children }) {
       tenants,
       reports,
       receivablesAging,
+      kostProfile,
+      cashAllocation,
+      cashAllocationRules,
+      lateFeePolicy,
+      paymentReceipts: ledgerState.paymentReceipts || [],
       checkoutHistory: ledgerState.checkoutHistory || [],
+      roomPriceHistory: ledgerState.roomPriceHistory || [],
       lastFairBillSplit: ledgerState.lastFairBillSplit || null,
       isInitialLoading: false,
       activeAction,
       error,
       toast,
       seedDummyData,
+      updateKostProfile,
+      addRoom,
+      addBulkRooms,
+      deleteRoom,
+      updateRoomSpec: updateRoomSpecsAndPricing,
       handleCheckIn,
       handleCheckOut,
       processRoomCheckout,
+      markCheckoutRefundTransferred,
+      updateRoomSpecsAndPricing,
       handleRecordExpense,
       handleMonthlyClosing,
       recordRentPayment,
       assessLateFee,
+      updateLateFeePolicy,
+      updateCashAllocationRules,
+      recordOwnerDraw,
+      calculateCashAllocation,
       generateFinancialStatements,
       runWhatIfSimulation,
       showToast,
@@ -324,19 +604,35 @@ export function KostProvider({ children }) {
       tenants,
       reports,
       receivablesAging,
+      kostProfile,
+      cashAllocation,
+      cashAllocationRules,
+      lateFeePolicy,
+      ledgerState.paymentReceipts,
       ledgerState.checkoutHistory,
+      ledgerState.roomPriceHistory,
       ledgerState.lastFairBillSplit,
       activeAction,
       error,
       toast,
       seedDummyData,
+      updateKostProfile,
+      addRoom,
+      addBulkRooms,
+      deleteRoom,
       handleCheckIn,
       handleCheckOut,
       processRoomCheckout,
+      markCheckoutRefundTransferred,
+      updateRoomSpecsAndPricing,
       handleRecordExpense,
       handleMonthlyClosing,
       recordRentPayment,
       assessLateFee,
+      updateLateFeePolicy,
+      updateCashAllocationRules,
+      recordOwnerDraw,
+      calculateCashAllocation,
       generateFinancialStatements,
       runWhatIfSimulation,
       showToast,

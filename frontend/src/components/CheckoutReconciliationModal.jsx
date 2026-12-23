@@ -7,11 +7,16 @@ import {
   CheckCircle2,
   FileSpreadsheet,
   LogOut,
+  Printer,
+  Link2,
+  CalendarClock,
 } from 'lucide-react';
 import {
+  addDaysYmd,
   buildCheckoutReconciliationPreview,
   getTodayYmd,
 } from '../engine/kostEngine';
+import { useKost } from '../context/KostContext';
 import { formatRp, formatNumber, formatDateId } from '../utils/formatters';
 
 const QUICK_DEDUCTION_PRESETS = [
@@ -22,13 +27,24 @@ const QUICK_DEDUCTION_PRESETS = [
   { label: 'Kerusakan Kasur / Furnitur', amount: 350000 },
 ];
 
-export default function CheckoutReconciliationModal({ room, onClose, onConfirm }) {
+export default function CheckoutReconciliationModal({
+  room,
+  onClose,
+  onConfirm,
+  onOpenPrintPreview,
+}) {
+  const { lateFeePolicy } = useKost();
   const tenant = room?.activeTenant;
   const billing = room?.billing;
   const hasOverdueOrDue = Boolean(billing && billing.totalAmountDue > 0);
-  const isOverdue = billing?.paymentStatus === 'Menunggak';
+  const isOverdue = Boolean(billing && billing.daysOverdue > 0);
 
   const [checkoutDate, setCheckoutDate] = useState(() => getTodayYmd());
+  const [refundDeadlineDate, setRefundDeadlineDate] = useState(() =>
+    addDaysYmd(getTodayYmd(), 3)
+  );
+  const [isDeadlineEdited, setIsDeadlineEdited] = useState(false);
+  const [evidencePhotoUrl, setEvidencePhotoUrl] = useState('');
   const [deductions, setDeductions] = useState([]);
   const [includeUnpaidRent, setIncludeUnpaidRent] = useState(isOverdue);
   const [unpaidRentAmount, setUnpaidRentAmount] = useState(() =>
@@ -36,17 +52,30 @@ export default function CheckoutReconciliationModal({ room, onClose, onConfirm }
   );
   const [notes, setNotes] = useState('');
 
+  const handleCheckoutDateChange = (newDate) => {
+    setCheckoutDate(newDate);
+    if (!isDeadlineEdited && newDate) {
+      setRefundDeadlineDate(addDaysYmd(newDate, 3));
+    }
+  };
+
   const effectiveUnpaidSettlement = includeUnpaidRent ? Math.max(0, Number(unpaidRentAmount || 0)) : 0;
 
   const preview = useMemo(() => {
     if (!room || !tenant) return null;
-    return buildCheckoutReconciliationPreview(room, tenant, {
-      checkoutDate,
-      deductions,
-      unpaidRentSettlement: effectiveUnpaidSettlement,
-      notes,
-    });
-  }, [room, tenant, checkoutDate, deductions, effectiveUnpaidSettlement, notes]);
+    return buildCheckoutReconciliationPreview(
+      room,
+      tenant,
+      {
+        checkoutDate,
+        deductions,
+        unpaidRentSettlement: effectiveUnpaidSettlement,
+        notes,
+      },
+      undefined,
+      lateFeePolicy
+    );
+  }, [room, tenant, checkoutDate, deductions, effectiveUnpaidSettlement, notes, lateFeePolicy]);
 
   if (!room || !tenant || !preview) return null;
 
@@ -78,18 +107,48 @@ export default function CheckoutReconciliationModal({ room, onClose, onConfirm }
     }
   };
 
+  const buildCleanDeductions = () =>
+    deductions
+      .filter((d) => Number(d.amount) > 0)
+      .map((d) => ({
+        description: d.description.trim() || 'Potongan kerusakan / kebersihan',
+        amount: Number(d.amount),
+      }));
+
   const handleSubmit = (e) => {
     e.preventDefault();
     onConfirm(room.id, {
       checkoutDate,
-      deductions: deductions
-        .filter((d) => Number(d.amount) > 0)
-        .map((d) => ({
-          description: d.description.trim() || 'Potongan kerusakan / kebersihan',
-          amount: Number(d.amount),
-        })),
+      refundDeadlineDate: refundDeadlineDate || addDaysYmd(checkoutDate, 3),
+      evidencePhotoUrl: evidencePhotoUrl.trim(),
+      deductions: buildCleanDeductions(),
       unpaidRentSettlement: effectiveUnpaidSettlement,
       notes: notes.trim(),
+    });
+  };
+
+  const handlePreviewBeritaAcara = () => {
+    if (!onOpenPrintPreview) return;
+    onOpenPrintPreview({
+      isPreview: true,
+      handoverNumber: `DRAFT-BA-${room.roomNumber}`,
+      checkoutDate,
+      refundDeadlineDate: refundDeadlineDate || addDaysYmd(checkoutDate, 3),
+      refundStatus: preview.netRefund > 0 ? 'Menunggu Transfer' : 'Selesai / Nihil',
+      evidencePhotoUrl: evidencePhotoUrl.trim(),
+      roomNumber: room.roomNumber,
+      roomType: room.type,
+      tenantName: tenant.name,
+      tenantPhone: tenant.phone,
+      checkInDate: tenant.checkInDate,
+      depositAmount: preview.depositAmount,
+      deductions: preview.deductions,
+      totalDeductions: preview.totalDeductions,
+      unpaidRentSettlement: preview.unpaidRentSettlement,
+      netRefund: preview.netRefund,
+      extraCashCollected: preview.extraCashCollected,
+      notes: notes.trim(),
+      journalId: null,
     });
   };
 
@@ -159,9 +218,52 @@ export default function CheckoutReconciliationModal({ room, onClose, onConfirm }
                 type="date"
                 required
                 value={checkoutDate}
-                onChange={(e) => setCheckoutDate(e.target.value)}
+                onChange={(e) => handleCheckoutDateChange(e.target.value)}
                 className="mt-0.5 w-full rounded border border-hairline-strong bg-white px-2 py-1 font-mono text-xs text-ink focus:border-emerald-forest focus:outline-none"
               />
+            </div>
+          </div>
+
+          {/* Tenggat Pengembalian Deposit (+3 hari default) & Link Bukti Foto */}
+          <div className="grid gap-3 rounded border border-hairline bg-white p-3.5 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 flex items-center gap-1 font-mono text-[10.5px] font-bold uppercase tracking-wider text-ink">
+                <CalendarClock className="h-3.5 w-3.5 text-terracotta" />
+                Tenggat Transfer Deposit (Default +3 Hari)
+              </label>
+              <input
+                type="date"
+                required
+                value={refundDeadlineDate}
+                onChange={(e) => {
+                  setIsDeadlineEdited(true);
+                  setRefundDeadlineDate(e.target.value);
+                }}
+                className="w-full rounded border border-hairline-strong px-2.5 py-1.5 font-mono text-xs text-ink focus:border-emerald-forest focus:outline-none"
+              />
+              <span className="mt-1 block text-[10.5px] text-ink-muted">
+                Status awal:{' '}
+                <strong className="font-mono text-ink">
+                  {preview.netRefund > 0 ? 'Menunggu Transfer' : 'Selesai / Nihil'}
+                </strong>
+              </span>
+            </div>
+
+            <div>
+              <label className="mb-1 flex items-center gap-1 font-mono text-[10.5px] font-bold uppercase tracking-wider text-ink">
+                <Link2 className="h-3.5 w-3.5 text-emerald-forest" />
+                Link URL Bukti Foto Kerusakan (Opsional)
+              </label>
+              <input
+                type="url"
+                placeholder="https://drive.google.com/... atau tautan foto WA"
+                value={evidencePhotoUrl}
+                onChange={(e) => setEvidencePhotoUrl(e.target.value)}
+                className="w-full rounded border border-hairline-strong px-2.5 py-1.5 font-mono text-xs text-ink focus:border-emerald-forest focus:outline-none"
+              />
+              <span className="mt-1 block text-[10.5px] text-ink-muted">
+                Simpan tautan URL cloud (bukan upload biner) agar kuota localStorage tetap ringan.
+              </span>
             </div>
           </div>
 
@@ -407,21 +509,32 @@ export default function CheckoutReconciliationModal({ room, onClose, onConfirm }
         </div>
 
         {/* Footer Actions */}
-        <div className="flex items-center justify-end gap-2 border-t border-hairline bg-alabaster px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline bg-alabaster px-5 py-3.5">
           <button
             type="button"
-            onClick={onClose}
-            className="rounded border border-hairline-strong bg-white px-4 py-2 text-xs font-semibold text-ink-secondary hover:text-ink"
+            onClick={handlePreviewBeritaAcara}
+            className="inline-flex items-center gap-1.5 rounded border border-ink bg-white px-3.5 py-2 text-xs font-semibold text-ink transition hover:bg-ink hover:text-white"
           >
-            Batal
+            <Printer className="h-3.5 w-3.5" />
+            Cetak Berita Acara (PDF)
           </button>
-          <button
-            type="submit"
-            className="inline-flex items-center gap-1.5 rounded bg-emerald-forest px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-hover"
-          >
-            <CheckCircle2 className="h-4 w-4" />
-            Konfirmasi Checkout &amp; Posting Jurnal
-          </button>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded border border-hairline-strong bg-white px-4 py-2 text-xs font-semibold text-ink-secondary hover:text-ink"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1.5 rounded bg-emerald-forest px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-hover"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              Konfirmasi Checkout &amp; Posting Jurnal
+            </button>
+          </div>
         </div>
       </form>
     </div>

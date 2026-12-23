@@ -1,5 +1,5 @@
 /**
- * KOSTNARA — Centralized Financial Statements Aggregator & CSV Exporter (Tahap 3)
+ * KELOLAKOSTT — Centralized Financial Statements Aggregator & CSV Exporter (Tahap 3)
  *
  * Generates 3 mathematically reconciled financial statements from the 14 CoA journals:
  *  1. Laporan Laba Rugi (Income Statement — Accrual Basis)
@@ -445,12 +445,18 @@ function escapeCsvCell(val) {
   return str;
 }
 
-export function buildFinancialReportCsv(statementBundle, balanceSheet = null) {
+export function buildFinancialReportCsv(statementBundle, balanceSheet = null, kostProfile = null) {
   const { periodLabel, incomeStatement, accrualToCashBridge, cashFlowStatement, reconciliation } =
     statementBundle;
+  const kostName = kostProfile?.kostName || 'Rumah Kos Sejahtera';
+  const kostAddress = kostProfile?.kostAddress || 'Jl. Merdeka No. 10';
+  const kostPhone = kostProfile?.kostPhone || '0812-3456-7890';
+  const ownerName = kostProfile?.ownerName || 'Pemilik Kos';
 
   const rows = [
-    ['KOSTNARA — LAPORAN KEUANGAN TERINTEGRASI (AKUNTANSI AKRUAL & ARUS KAS)'],
+    [`${kostName.toUpperCase()} — LAPORAN KEUANGAN TERINTEGRASI (AKUNTANSI AKRUAL & ARUS KAS)`],
+    ['Identitas Kos', `${kostName} | ${kostAddress} | Telp/WA: ${kostPhone} | Pemilik: ${ownerName}`],
+    ['Sistem', 'Dikelola dengan KELOLAKOSTT'],
     ['Periode Laporan', periodLabel],
     ['Tanggal Ekspor', getTodayYmd()],
     ['Status Rekonsiliasi Akrual-Kas', reconciliation.badgeLabel],
@@ -517,12 +523,12 @@ export function buildFinancialReportCsv(statementBundle, balanceSheet = null) {
   return '\uFEFF' + csvBody;
 }
 
-export function downloadFinancialReportCsv(statementBundle, balanceSheet = null) {
-  const csvContent = buildFinancialReportCsv(statementBundle, balanceSheet);
+export function downloadFinancialReportCsv(statementBundle, balanceSheet = null, kostProfile = null) {
+  const csvContent = buildFinancialReportCsv(statementBundle, balanceSheet, kostProfile);
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const safePeriod = String(statementBundle.periodFilter || 'ALL').replace(/[^a-zA-Z0-9_-]/g, '');
-  const filename = `KOSTNARA_Laporan_Keuangan_${safePeriod}_${getTodayYmd()}.csv`;
+  const filename = `KELOLAKOSTT_Laporan_Keuangan_${safePeriod}_${getTodayYmd()}.csv`;
 
   const link = document.createElement('a');
   link.href = url;

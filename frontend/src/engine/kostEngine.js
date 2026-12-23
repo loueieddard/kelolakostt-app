@@ -1,18 +1,115 @@
 /**
- * KOSTNARA — Standalone Client-Side Accrual Accounting & Financial Intelligence Engine
+ * KELOLAKOSTT — Standalone Client-Side Accrual Accounting & Financial Intelligence Engine
  * 100% pure in-memory + localStorage engine (no external backend required).
  * Enforces ACID-like atomic state transitions and SUM(Debit) === SUM(Credit).
  *
- * Includes Tahap 1 Billing Module & Tahap 2 Checkout/Deposit Reconciliation:
- * - Due Date & Payment Status ('Lunas' | 'Mendekati Jatuh Tempo' | 'Menunggak')
- * - Late Fee Accrual (assessLateFee) & Rent Payment Settlement (recordRentPayment)
- * - Receivables Aging Buckets (1–7 Hari, 8–30 Hari, > 30 Hari)
- * - Itemized Checkout & Deposit Reconciliation (processRoomCheckout) + checkoutHistory
+ * Includes Full Modules:
+ * - Due Date, Payment Status, Flexible Late Fee Policy, 3-Level WA, Digital Receipts
+ * - Itemized Checkout, Berita Acara PDF, Deposit Deadline, checkoutHistory
+ * - Full Financial Statements & Accrual-to-Cash Bridge + CSV/PDF Export
+ * - 5-Pocket Smart Cash Allocation, Monthly Prive Target & Owner Draw (302)
+ * - Owner Kost Profile (`kostProfile`) & Dynamic Room CRUD (Single/Batch/Edit/Delete)
  * - Auto-migration for legacy localStorage snapshots
  */
 
-export const STORAGE_KEY = 'kostnara_standalone_v1';
+export const STORAGE_KEY = 'kelolakostt_standalone_v1';
+const LEGACY_STORAGE_KEY = 'kostnara_standalone_v1';
 export const DEFAULT_LATE_FEE_PER_DAY = 15000;
+export const DEFAULT_LATE_FEE_POLICY = {
+  gracePeriodDays: 3,
+  dailyFeeAmount: 15000,
+  maxFeePercentage: 20,
+};
+
+export const DEFAULT_KOST_PROFILE = {
+  kostName: 'Rumah Kos Sejahtera',
+  ownerName: 'Pemilik Kos',
+  kostAddress: 'Jl. Merdeka No. 10',
+  kostPhone: '0812-3456-7890',
+};
+
+export function normalizeKostProfile(profile) {
+  const src = profile && typeof profile === 'object' ? profile : {};
+  return {
+    kostName: String(src.kostName || '').trim() || DEFAULT_KOST_PROFILE.kostName,
+    ownerName: String(src.ownerName || '').trim() || DEFAULT_KOST_PROFILE.ownerName,
+    kostAddress: String(src.kostAddress || '').trim() || DEFAULT_KOST_PROFILE.kostAddress,
+    kostPhone: String(src.kostPhone || '').trim() || DEFAULT_KOST_PROFILE.kostPhone,
+  };
+}
+
+export const DEFAULT_CASH_ALLOCATION_RULES = {
+  maintenanceReservePct: 5,
+  taxReservePct: 0.5,
+  monthlyOwnerDrawTarget: 2000000,
+};
+
+export const STANDARD_ROOM_FACILITIES = [
+  'AC',
+  'WiFi',
+  'Kasur Springbed',
+  'Lemari',
+  'Kamar Mandi Dalam',
+  'Water Heater',
+];
+
+export const ROOM_TYPE_PRESETS = [
+  'Standard',
+  'Deluxe AC',
+  'VIP Kamar Mandi Dalam',
+  'Eksklusif',
+];
+
+export function defaultFacilitiesForRoomType(type) {
+  const upper = String(type || '').toUpperCase();
+  if (upper.includes('VIP') || upper.includes('EKSKLUSIF')) {
+    return ['AC', 'WiFi', 'Kasur Springbed', 'Lemari', 'Kamar Mandi Dalam', 'Water Heater'];
+  }
+  if (upper.includes('DELUXE')) {
+    return ['AC', 'WiFi', 'Kasur Springbed', 'Lemari'];
+  }
+  return ['WiFi', 'Kasur Springbed', 'Lemari'];
+}
+
+export function defaultStandardDepositForRoom(room) {
+  if (room?.standardDeposit !== undefined && room?.standardDeposit !== null) {
+    return Math.max(0, roundIdr(room.standardDeposit));
+  }
+  const upper = String(room?.type || '').toUpperCase();
+  return upper.includes('VIP') || upper.includes('EKSKLUSIF') ? 1000000 : 500000;
+}
+
+export function normalizeCashAllocationRules(rules) {
+  const src = rules && typeof rules === 'object' ? rules : {};
+  const maintRaw = Number(src.maintenanceReservePct);
+  const taxRaw = Number(src.taxReservePct);
+  const targetRaw = Number(src.monthlyOwnerDrawTarget);
+
+  return {
+    maintenanceReservePct: Number.isFinite(maintRaw)
+      ? clamp(round2(maintRaw), 0, 50)
+      : DEFAULT_CASH_ALLOCATION_RULES.maintenanceReservePct,
+    taxReservePct: Number.isFinite(taxRaw)
+      ? clamp(round2(taxRaw), 0, 30)
+      : DEFAULT_CASH_ALLOCATION_RULES.taxReservePct,
+    monthlyOwnerDrawTarget: Number.isFinite(targetRaw)
+      ? Math.max(0, roundIdr(targetRaw))
+      : DEFAULT_CASH_ALLOCATION_RULES.monthlyOwnerDrawTarget,
+  };
+}
+
+export function normalizeLateFeePolicy(policy) {
+  const src = policy && typeof policy === 'object' ? policy : {};
+  const graceRaw = Number(src.gracePeriodDays);
+  const dailyRaw = Number(src.dailyFeeAmount);
+  const maxPctRaw = Number(src.maxFeePercentage);
+
+  return {
+    gracePeriodDays: Number.isFinite(graceRaw) ? clamp(Math.round(graceRaw), 0, 60) : DEFAULT_LATE_FEE_POLICY.gracePeriodDays,
+    dailyFeeAmount: Number.isFinite(dailyRaw) ? Math.max(0, Math.round(dailyRaw)) : DEFAULT_LATE_FEE_POLICY.dailyFeeAmount,
+    maxFeePercentage: Number.isFinite(maxPctRaw) ? clamp(round2(maxPctRaw), 0, 100) : DEFAULT_LATE_FEE_POLICY.maxFeePercentage,
+  };
+}
 
 export const STANDARD_COA = [
   { code: '101', name: 'Kas', type: 'ASSET', normalBalance: 'DEBIT' },
@@ -102,26 +199,151 @@ export function diffCalendarDays(fromYmd, toYmd) {
 }
 
 /**
- * Evaluasi status pembayaran kamar berdasarkan dueDate & hari berjalan.
+ * Konversi angka Rupiah ke teks Terbilang Bahasa Indonesia untuk Kuitansi Digital Resmi.
  */
-export function evaluateTenantBilling(tenant, room, todayYmd = getTodayYmd()) {
+export function numberToTerbilangId(value) {
+  const n = Math.abs(Math.round(Number(value || 0)));
+  if (n === 0) return 'Nol Rupiah';
+
+  const words = [
+    '',
+    'Satu',
+    'Dua',
+    'Tiga',
+    'Empat',
+    'Lima',
+    'Enam',
+    'Tujuh',
+    'Delapan',
+    'Sembilan',
+    'Sepuluh',
+    'Sebelas',
+  ];
+
+  function spell(num) {
+    if (num < 12) return words[num];
+    if (num < 20) return `${spell(num - 10)} Belas`;
+    if (num < 100) {
+      return `${spell(Math.floor(num / 10))} Puluh ${spell(num % 10)}`.trim();
+    }
+    if (num < 200) return `Seratus ${spell(num - 100)}`.trim();
+    if (num < 1000) {
+      return `${spell(Math.floor(num / 100))} Ratus ${spell(num % 100)}`.trim();
+    }
+    if (num < 2000) return `Seribu ${spell(num - 1000)}`.trim();
+    if (num < 1000000) {
+      return `${spell(Math.floor(num / 1000))} Ribu ${spell(num % 1000)}`.trim();
+    }
+    if (num < 1000000000) {
+      return `${spell(Math.floor(num / 1000000))} Juta ${spell(num % 1000000)}`.trim();
+    }
+    return `${spell(Math.floor(num / 1000000000))} Miliar ${spell(num % 1000000000)}`.trim();
+  }
+
+  return `${spell(n).replace(/\s+/g, ' ').trim()} Rupiah`;
+}
+
+function formatBillingPeriodLabel(ymd) {
+  const [y, m] = String(ymd || getTodayYmd()).split('-').map(Number);
+  if (!y || !m) return String(ymd || '');
+  return new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(
+    new Date(y, m - 1, 1)
+  );
+}
+
+function generateReceiptNumber(paymentDateYmd, existingReceipts = []) {
+  const cleanYmd = String(paymentDateYmd || getTodayYmd());
+  const ym = cleanYmd.slice(0, 7).replace('-', '');
+  const seq = (Array.isArray(existingReceipts) ? existingReceipts.length : 0) + 1;
+  return `KWT-${ym}-${String(seq).padStart(4, '0')}`;
+}
+
+/**
+ * Hitung denda keterlambatan dengan kebijakan fleksibel (Grace Period & Max Cap %).
+ */
+export function calculateFlexibleLateFee(daysOverdue, monthlyRate, lateFeePolicy = DEFAULT_LATE_FEE_POLICY, customDailyFee = null) {
+  const policy = normalizeLateFeePolicy(lateFeePolicy);
+  const dailyFeeAmount =
+    customDailyFee !== null && customDailyFee !== undefined
+      ? Math.max(0, roundIdr(customDailyFee))
+      : policy.dailyFeeAmount;
+  const cleanOverdue = Math.max(0, Math.floor(Number(daysOverdue || 0)));
+  const cleanMonthlyRent = Math.max(0, roundIdr(monthlyRate));
+  const maxCap = Math.round((cleanMonthlyRent * policy.maxFeePercentage) / 100);
+
+  if (cleanOverdue <= 0) {
+    return {
+      gracePeriodDays: policy.gracePeriodDays,
+      dailyFeeAmount,
+      maxFeePercentage: policy.maxFeePercentage,
+      chargeableDays: 0,
+      rawFee: 0,
+      maxCap,
+      calculatedLateFee: 0,
+      isInGracePeriod: false,
+      isMaxCapped: false,
+    };
+  }
+
+  if (cleanOverdue <= policy.gracePeriodDays) {
+    return {
+      gracePeriodDays: policy.gracePeriodDays,
+      dailyFeeAmount,
+      maxFeePercentage: policy.maxFeePercentage,
+      chargeableDays: 0,
+      rawFee: 0,
+      maxCap,
+      calculatedLateFee: 0,
+      isInGracePeriod: true,
+      isMaxCapped: false,
+    };
+  }
+
+  const chargeableDays = cleanOverdue - policy.gracePeriodDays;
+  const rawFee = roundIdr(chargeableDays * dailyFeeAmount);
+  const calculatedLateFee = Math.min(rawFee, maxCap);
+
+  return {
+    gracePeriodDays: policy.gracePeriodDays,
+    dailyFeeAmount,
+    maxFeePercentage: policy.maxFeePercentage,
+    chargeableDays,
+    rawFee,
+    maxCap,
+    calculatedLateFee,
+    isInGracePeriod: false,
+    isMaxCapped: maxCap > 0 && rawFee > maxCap,
+  };
+}
+
+/**
+ * Evaluasi status pembayaran kamar berdasarkan dueDate, hari berjalan, & lateFeePolicy.
+ */
+export function evaluateTenantBilling(tenant, room, todayYmd = getTodayYmd(), lateFeePolicy = DEFAULT_LATE_FEE_POLICY) {
+  const policy = normalizeLateFeePolicy(lateFeePolicy);
   const dueDate = tenant?.dueDate || addDaysYmd(todayYmd, 20);
-  const lateFeePerDay = roundIdr(tenant?.lateFeePerDay ?? DEFAULT_LATE_FEE_PER_DAY);
+  const lateFeePerDay = roundIdr(policy.dailyFeeAmount);
   const assessedLateFee = roundIdr(tenant?.assessedLateFee || 0);
   const rentReceivablePosted = roundIdr(tenant?.rentReceivablePosted || 0);
-  const monthlyRate = roundIdr(room?.monthlyRate || 0);
+  const monthlyRate = roundIdr(tenant?.contractMonthlyRate || room?.monthlyRate || 0);
 
   const daysUntilDue = diffCalendarDays(todayYmd, dueDate);
 
   let paymentStatus = 'Lunas';
   let daysOverdue = 0;
   let accruedLateFee = 0;
+  let feeBreakdown = calculateFlexibleLateFee(0, monthlyRate, policy);
 
   if (daysUntilDue < 0) {
-    paymentStatus = 'Menunggak';
     daysOverdue = Math.abs(daysUntilDue);
-    const calculatedLateFee = roundIdr(daysOverdue * lateFeePerDay);
-    accruedLateFee = Math.max(calculatedLateFee, roundIdr(tenant?.accruedLateFee || 0), assessedLateFee);
+    feeBreakdown = calculateFlexibleLateFee(daysOverdue, monthlyRate, policy);
+    if (feeBreakdown.isInGracePeriod) {
+      paymentStatus = 'Menunggak (Masa Tenggang)';
+      accruedLateFee = Math.max(0, assessedLateFee);
+    } else {
+      paymentStatus = 'Menunggak';
+      accruedLateFee = Math.max(feeBreakdown.calculatedLateFee, assessedLateFee);
+    }
   } else if (daysUntilDue <= 3) {
     paymentStatus = 'Mendekati Jatuh Tempo';
     daysOverdue = 0;
@@ -132,6 +354,7 @@ export function evaluateTenantBilling(tenant, room, todayYmd = getTodayYmd()) {
     accruedLateFee = 0;
   }
 
+  const isOverdue = daysOverdue > 0;
   const principalDue = paymentStatus === 'Lunas' ? 0 : monthlyRate;
   const unassessedLateFee = Math.max(0, accruedLateFee - assessedLateFee);
   const totalAmountDue = principalDue + accruedLateFee;
@@ -149,6 +372,14 @@ export function evaluateTenantBilling(tenant, room, todayYmd = getTodayYmd()) {
     dueDate,
     daysUntilDue,
     daysOverdue,
+    isOverdue,
+    isInGracePeriod: feeBreakdown.isInGracePeriod,
+    isMaxCapped: feeBreakdown.isMaxCapped,
+    gracePeriodDays: feeBreakdown.gracePeriodDays,
+    chargeableDays: feeBreakdown.chargeableDays,
+    rawFee: feeBreakdown.rawFee,
+    maxCap: feeBreakdown.maxCap,
+    maxFeePercentage: feeBreakdown.maxFeePercentage,
     paymentStatus,
     lateFeePerDay,
     accruedLateFee,
@@ -284,6 +515,7 @@ export function applyCheckIn(currentState, data) {
   // Tentukan dueDate awal otomatis (1 bulan ke depan untuk bayar bulanan, atau sesuai durasi)
   const resolvedDueDate =
     dueDate || addMonthsYmd(formatDateYmd(checkInDate || todayYmd), cleanDuration);
+  const policy = normalizeLateFeePolicy(draft.lateFeePolicy);
   const evaluated = evaluateTenantBilling(
     {
       dueDate: resolvedDueDate,
@@ -293,7 +525,8 @@ export function applyCheckIn(currentState, data) {
       rentReceivablePosted,
     },
     room,
-    todayYmd
+    todayYmd,
+    policy
   );
 
   const tenant = {
@@ -303,6 +536,7 @@ export function applyCheckIn(currentState, data) {
     roomId: room.id,
     checkInDate: typeof checkInDate === 'string' ? checkInDate : new Date(checkInDate).toISOString(),
     checkOutDate: null,
+    contractMonthlyRate: monthlyRate,
     prepaidMonthsRemaining,
     depositHeld: cleanDeposit,
     depositAmount: cleanDeposit,
@@ -372,6 +606,25 @@ export function applyCheckIn(currentState, data) {
   };
 }
 
+export function applyUpdateLateFeePolicy(currentState, newPolicy) {
+  const draft = cloneState(currentState);
+  const normalized = normalizeLateFeePolicy(newPolicy);
+  draft.lateFeePolicy = normalized;
+
+  // Sinkronkan tarif harian pada penghuni aktif agar seragam dengan kebijakan kos
+  for (const tenant of draft.tenants || []) {
+    if (tenant.status === 'ACTIVE') {
+      tenant.lateFeePerDay = normalized.dailyFeeAmount;
+    }
+  }
+
+  return {
+    nextState: draft,
+    lateFeePolicy: normalized,
+    message: `Kebijakan denda diperbarui: Masa tenggang ${normalized.gracePeriodDays} hari, Rp ${normalized.dailyFeeAmount.toLocaleString('id-ID')}/hari, batas maks ${normalized.maxFeePercentage}% sewa.`,
+  };
+}
+
 /**
  * TAHAP 1: Pengakuan Denda Keterlambatan secara Akrual (`assessLateFee`)
  * Debit: 102 Piutang Sewa Penghuni
@@ -388,9 +641,13 @@ export function applyAssessLateFee(currentState, roomId) {
   const tenant = draft.tenants.find((t) => t.roomId === room.id && t.status === 'ACTIVE');
   if (!tenant) throw new Error(`Kamar ${room.roomNumber} tidak memiliki penghuni aktif.`);
 
-  const billing = evaluateTenantBilling(tenant, room, todayYmd);
+  const billing = evaluateTenantBilling(tenant, room, todayYmd, draft.lateFeePolicy);
   if (billing.daysOverdue <= 0 || billing.accruedLateFee <= 0) {
-    throw new Error(`Kamar ${room.roomNumber} tidak dalam status menunggak sehingga tidak ada denda untuk diakui.`);
+    throw new Error(
+      billing.isInGracePeriod
+        ? `Kamar ${room.roomNumber} masih dalam masa tenggang (${billing.daysOverdue}/${billing.gracePeriodDays} hari) sehingga belum dikenakan denda.`
+        : `Kamar ${room.roomNumber} tidak dalam status menunggak berbayar sehingga tidak ada denda untuk diakui.`
+    );
   }
 
   if (billing.unassessedLateFee <= 0) {
@@ -433,9 +690,16 @@ export function applyAssessLateFee(currentState, roomId) {
  *   * Kredit 402 Pendapatan Denda & Utilitas = denda baru yang dibayar namun belum di-assess
  *   * Jika denda dihapuskan (includeLateFee=false) padahal sempat di-assess di 102 -> jurnal pembalik Dr 402 / Cr 102
  */
-export function applyRecordRentPayment(currentState, roomId, includeLateFee = true, customLateFeePerDay = null) {
+export function applyRecordRentPayment(
+  currentState,
+  roomId,
+  includeLateFee = true,
+  customLateFeePerDay = null,
+  paymentMethod = 'Transfer / Tunai'
+) {
   const draft = cloneState(currentState);
   const todayYmd = getTodayYmd();
+  const policy = normalizeLateFeePolicy(draft.lateFeePolicy);
 
   const room = draft.rooms.find((r) => Number(r.id) === Number(roomId));
   if (!room) throw new Error(`Kamar dengan ID ${roomId} tidak ditemukan.`);
@@ -443,18 +707,25 @@ export function applyRecordRentPayment(currentState, roomId, includeLateFee = tr
   const tenant = draft.tenants.find((t) => t.roomId === room.id && t.status === 'ACTIVE');
   if (!tenant) throw new Error(`Kamar ${room.roomNumber} tidak memiliki penghuni aktif.`);
 
-  if (customLateFeePerDay !== null && customLateFeePerDay !== undefined) {
-    const cleanCustomRate = Math.max(0, roundIdr(customLateFeePerDay));
-    tenant.lateFeePerDay = cleanCustomRate;
-  }
-
-  const billing = evaluateTenantBilling(tenant, room, todayYmd);
-  const principalAmount = roundIdr(room.monthlyRate);
+  const billing = evaluateTenantBilling(tenant, room, todayYmd, policy);
+  const principalAmount = roundIdr(tenant.contractMonthlyRate || room.monthlyRate);
   const principalFromReceivable = Math.min(principalAmount, roundIdr(tenant.rentReceivablePosted || 0));
   const principalDirectRevenue = principalAmount - principalFromReceivable;
 
   const assessedLateFee = roundIdr(tenant.assessedLateFee || 0);
-  const lateFeeCharged = includeLateFee ? billing.accruedLateFee : 0;
+  let effectiveAccruedLateFee = billing.accruedLateFee;
+  if (customLateFeePerDay !== null && customLateFeePerDay !== undefined) {
+    const customFeeCalc = calculateFlexibleLateFee(
+      billing.daysOverdue,
+      principalAmount,
+      policy,
+      customLateFeePerDay
+    );
+    effectiveAccruedLateFee = customFeeCalc.isInGracePeriod
+      ? Math.max(0, assessedLateFee)
+      : Math.max(customFeeCalc.calculatedLateFee, assessedLateFee);
+  }
+  const lateFeeCharged = includeLateFee ? effectiveAccruedLateFee : 0;
 
   // Hitung pemisahan kredit denda (yang sudah masuk 102 vs pendapatan denda baru 402)
   const lateFeeClearingReceivable = includeLateFee ? Math.min(lateFeeCharged, assessedLateFee) : 0;
@@ -475,7 +746,7 @@ export function applyRecordRentPayment(currentState, roomId, includeLateFee = tr
   }
 
   const feeTag = lateFeeCharged > 0 ? ` + Denda Rp ${lateFeeCharged.toLocaleString('id-ID')}` : '';
-  appendBalancedJournal(draft, {
+  const postedJournal = appendBalancedJournal(draft, {
     date: new Date().toISOString(),
     description: `Pembayaran Sewa ${tenant.name} (${room.roomNumber})${feeTag}`,
     referenceType: 'PAYMENT',
@@ -496,10 +767,36 @@ export function applyRecordRentPayment(currentState, roomId, includeLateFee = tr
   }
 
   // Majukan dueDate ke siklus bulan berikutnya agar status pasti 'Lunas' (> H+3)
+  const settledDueDate = billing.dueDate;
   let nextDueDate = addMonthsYmd(billing.dueDate, 1);
   while (diffCalendarDays(todayYmd, nextDueDate) <= 3) {
     nextDueDate = addMonthsYmd(nextDueDate, 1);
   }
+
+  // Simpan Kuitansi Digital Otomatis ke paymentReceipts
+  if (!Array.isArray(draft.paymentReceipts)) {
+    draft.paymentReceipts = [];
+  }
+  const cleanMethod = String(paymentMethod || 'Transfer / Tunai').trim() || 'Transfer / Tunai';
+  const receipt = {
+    id: nextId(draft.paymentReceipts),
+    receiptNumber: generateReceiptNumber(todayYmd, draft.paymentReceipts),
+    paymentDate: todayYmd,
+    recordedAt: new Date().toISOString(),
+    tenantId: tenant.id,
+    tenantName: tenant.name,
+    tenantPhone: tenant.phone,
+    roomId: room.id,
+    roomNumber: room.roomNumber,
+    roomType: room.type,
+    billingPeriod: `${formatBillingPeriodLabel(settledDueDate)} (${settledDueDate} s/d ${nextDueDate})`,
+    baseRentAmount: principalAmount,
+    lateFeePaid: lateFeeCharged,
+    totalPaid: totalCashReceived,
+    paymentMethod: cleanMethod,
+    journalId: postedJournal.id,
+  };
+  draft.paymentReceipts.unshift(receipt);
 
   tenant.dueDate = nextDueDate;
   tenant.paymentStatus = 'Lunas';
@@ -510,6 +807,7 @@ export function applyRecordRentPayment(currentState, roomId, includeLateFee = tr
 
   return {
     nextState: draft,
+    receipt,
     paymentSummary: {
       roomNumber: room.roomNumber,
       tenantName: tenant.name,
@@ -517,8 +815,9 @@ export function applyRecordRentPayment(currentState, roomId, includeLateFee = tr
       lateFeeCharged,
       totalCashReceived,
       nextDueDate,
+      receiptNumber: receipt.receiptNumber,
     },
-    message: `Pembayaran ${room.roomNumber} (${tenant.name}) sebesar Rp ${totalCashReceived.toLocaleString('id-ID')} dicatat Lunas. Jatuh tempo berikutnya: ${nextDueDate}.`,
+    message: `Pembayaran ${room.roomNumber} (${tenant.name}) Rp ${totalCashReceived.toLocaleString('id-ID')} Lunas • Kuitansi ${receipt.receiptNumber} diterbitkan.`,
   };
 }
 
@@ -526,9 +825,15 @@ export function applyRecordRentPayment(currentState, roomId, includeLateFee = tr
  * Helper murni (read-only) untuk menghitung rincian rekonsiliasi & baris jurnal majemuk Checkout
  * sehingga UI Modal Pratinjau Jurnal dan engine eksekusi menggunakan rumus 100% identik.
  */
-export function buildCheckoutReconciliationPreview(room, tenant, checkoutData = {}, todayYmd = getTodayYmd()) {
+export function buildCheckoutReconciliationPreview(
+  room,
+  tenant,
+  checkoutData = {},
+  todayYmd = getTodayYmd(),
+  lateFeePolicy = DEFAULT_LATE_FEE_POLICY
+) {
   const depositAmount = roundIdr(tenant?.depositAmount ?? tenant?.depositHeld ?? 0);
-  const billing = evaluateTenantBilling(tenant, room, todayYmd);
+  const billing = evaluateTenantBilling(tenant, room, todayYmd, lateFeePolicy);
 
   const rawDeductions = Array.isArray(checkoutData.deductions) ? checkoutData.deductions : [];
   const cleanDeductions = rawDeductions
@@ -666,8 +971,17 @@ export function applyRoomCheckout(currentState, roomId, checkoutData = {}) {
   }
 
   const checkoutDate = checkoutData.checkoutDate || todayYmd;
+  const refundDeadlineDate =
+    checkoutData.refundDeadlineDate || addDaysYmd(checkoutDate, 3);
+  const evidencePhotoUrl = String(checkoutData.evidencePhotoUrl || '').trim();
   const notes = String(checkoutData.notes || '').trim();
-  const preview = buildCheckoutReconciliationPreview(room, tenant, checkoutData, todayYmd);
+  const preview = buildCheckoutReconciliationPreview(
+    room,
+    tenant,
+    checkoutData,
+    todayYmd,
+    draft.lateFeePolicy
+  );
 
   let postedJournal = null;
   if (preview.journalLines.length >= 2 && preview.totalDebit > 0) {
@@ -699,9 +1013,19 @@ export function applyRoomCheckout(currentState, roomId, checkoutData = {}) {
     draft.checkoutHistory = [];
   }
 
+  const nextCheckoutId = nextId(draft.checkoutHistory);
+  const ymCheckout = String(checkoutDate).slice(0, 7).replace('-', '');
+  const handoverNumber = `BA-${ymCheckout}-${String(nextCheckoutId).padStart(4, '0')}`;
+  const refundStatus = preview.netRefund > 0 ? 'Menunggu Transfer' : 'Selesai / Nihil';
+
   const historyEntry = {
-    id: nextId(draft.checkoutHistory),
+    id: nextCheckoutId,
+    handoverNumber,
     checkoutDate,
+    refundDeadlineDate,
+    refundStatus,
+    refundTransferredAt: preview.netRefund > 0 ? null : new Date().toISOString(),
+    evidencePhotoUrl,
     recordedAt: new Date().toISOString(),
     roomId: room.id,
     roomNumber: room.roomNumber,
@@ -746,6 +1070,330 @@ export function applyRoomCheckout(currentState, roomId, checkoutData = {}) {
     reconciliation: preview,
     journal: postedJournal,
     message: `Checkout ${room.roomNumber} (${historyEntry.tenantName}) selesai & jurnal diposting. ${summaryText}`,
+  };
+}
+
+export function applyMarkCheckoutRefundTransferred(currentState, checkoutId) {
+  const draft = cloneState(currentState);
+  if (!Array.isArray(draft.checkoutHistory)) {
+    throw new Error('Riwayat checkout tidak ditemukan.');
+  }
+
+  const target = draft.checkoutHistory.find((entry) => Number(entry.id) === Number(checkoutId));
+  if (!target) {
+    throw new Error(`Data checkout #${checkoutId} tidak ditemukan.`);
+  }
+
+  if (target.refundStatus === 'Sudah Ditransfer' || target.refundStatus === 'Selesai / Nihil') {
+    throw new Error(`Pengembalian deposit ${target.roomNumber} (${target.tenantName}) sudah berstatus selesai.`);
+  }
+
+  target.refundStatus = 'Sudah Ditransfer';
+  target.refundTransferredAt = new Date().toISOString();
+
+  return {
+    nextState: draft,
+    historyEntry: target,
+    message: `Pengembalian sisa deposit ${target.roomNumber} (${target.tenantName}) Rp ${roundIdr(target.netRefund).toLocaleString('id-ID')} ditandai Sudah Ditransfer.`,
+  };
+}
+
+/**
+ * Update Profil Identitas Properti Kos Pemilik (`kostProfile`)
+ */
+export function applyUpdateKostProfile(currentState, newProfile) {
+  const draft = cloneState(currentState);
+  const normalized = normalizeKostProfile(newProfile);
+  draft.kostProfile = normalized;
+
+  return {
+    nextState: draft,
+    kostProfile: normalized,
+    message: `Profil kos "${normalized.kostName}" berhasil diperbarui.`,
+  };
+}
+
+/**
+ * Tambah 1 Unit Kamar Baru (`addRoom`) berstatus Kosong ('AVAILABLE')
+ */
+export function applyAddRoom(
+  currentState,
+  { roomNumber, roomType, type, baseRent, standardDeposit, facilities } = {}
+) {
+  const draft = cloneState(currentState);
+  const cleanNumber = String(roomNumber || '').trim().toUpperCase();
+  if (!cleanNumber) {
+    throw new Error('Nomor kamar wajib diisi (misal: K-11 atau B-01).');
+  }
+
+  const duplicate = (draft.rooms || []).some(
+    (r) => String(r.roomNumber || '').trim().toUpperCase() === cleanNumber
+  );
+  if (duplicate) {
+    throw new Error(`Nomor kamar "${cleanNumber}" sudah terdaftar. Gunakan nomor kamar lain.`);
+  }
+
+  const cleanType = String(roomType || type || 'Standard').trim() || 'Standard';
+  const cleanRent = roundIdr(baseRent);
+  if (cleanRent <= 0) {
+    throw new Error('Tarif sewa bulanan standar harus lebih besar dari Rp 0.');
+  }
+
+  const cleanDeposit =
+    standardDeposit !== undefined && standardDeposit !== null && standardDeposit !== ''
+      ? Math.max(0, roundIdr(standardDeposit))
+      : defaultStandardDepositForRoom({ type: cleanType });
+
+  const cleanFacilities =
+    Array.isArray(facilities) && facilities.length > 0
+      ? Array.from(new Set(facilities.map((f) => String(f || '').trim()).filter(Boolean)))
+      : defaultFacilitiesForRoomType(cleanType);
+
+  const newRoom = {
+    id: nextId(draft.rooms),
+    roomNumber: cleanNumber,
+    type: cleanType,
+    baseRent: cleanRent,
+    monthlyRate: cleanRent,
+    standardDeposit: cleanDeposit,
+    facilities: cleanFacilities,
+    status: 'AVAILABLE',
+    totalMaintenanceCost: 0,
+  };
+
+  draft.rooms.push(newRoom);
+
+  return {
+    nextState: draft,
+    room: newRoom,
+    message: `Kamar ${newRoom.roomNumber} (${newRoom.type} — Rp ${cleanRent.toLocaleString('id-ID')}/bln) berhasil ditambahkan.`,
+  };
+}
+
+/**
+ * Tambah Banyak Kamar Sekaligus (`addBulkRooms` / Batch Setup)
+ */
+export function applyAddBulkRooms(
+  currentState,
+  { prefix = 'B-', startNumber = 1, count = 5, roomType, type, baseRent, standardDeposit, facilities } = {}
+) {
+  const draft = cloneState(currentState);
+  const cleanPrefix = String(prefix ?? '').trim().toUpperCase();
+  const startNum = Math.max(1, Math.floor(Number(startNumber || 1)));
+  const totalCount = Math.floor(Number(count || 0));
+
+  if (totalCount < 1 || totalCount > 100) {
+    throw new Error('Jumlah kamar batch harus antara 1 s.d. 100 unit.');
+  }
+
+  const cleanType = String(roomType || type || 'Standard').trim() || 'Standard';
+  const cleanRent = roundIdr(baseRent);
+  if (cleanRent <= 0) {
+    throw new Error('Tarif sewa bulanan standar harus lebih besar dari Rp 0.');
+  }
+
+  const cleanDeposit =
+    standardDeposit !== undefined && standardDeposit !== null && standardDeposit !== ''
+      ? Math.max(0, roundIdr(standardDeposit))
+      : defaultStandardDepositForRoom({ type: cleanType });
+
+  const cleanFacilities =
+    Array.isArray(facilities) && facilities.length > 0
+      ? Array.from(new Set(facilities.map((f) => String(f || '').trim()).filter(Boolean)))
+      : defaultFacilitiesForRoomType(cleanType);
+
+  const existingNumbers = new Set(
+    (draft.rooms || []).map((r) => String(r.roomNumber || '').trim().toUpperCase())
+  );
+
+  const plannedNumbers = [];
+  const conflicts = [];
+  for (let i = 0; i < totalCount; i += 1) {
+    const num = startNum + i;
+    const code = `${cleanPrefix}${String(num).padStart(2, '0')}`;
+    if (existingNumbers.has(code)) {
+      conflicts.push(code);
+    } else {
+      plannedNumbers.push(code);
+      existingNumbers.add(code);
+    }
+  }
+
+  if (conflicts.length > 0) {
+    throw new Error(
+      `Nomor kamar berikut sudah terdaftar: ${conflicts.slice(0, 5).join(', ')}. Ubah prefix atau nomor mulai agar tidak duplikat.`
+    );
+  }
+
+  let nextRoomId = nextId(draft.rooms);
+  const createdRooms = [];
+  for (const code of plannedNumbers) {
+    const rm = {
+      id: nextRoomId,
+      roomNumber: code,
+      type: cleanType,
+      baseRent: cleanRent,
+      monthlyRate: cleanRent,
+      standardDeposit: cleanDeposit,
+      facilities: [...cleanFacilities],
+      status: 'AVAILABLE',
+      totalMaintenanceCost: 0,
+    };
+    nextRoomId += 1;
+    draft.rooms.push(rm);
+    createdRooms.push(rm);
+  }
+
+  const firstCode = createdRooms[0]?.roomNumber;
+  const lastCode = createdRooms[createdRooms.length - 1]?.roomNumber;
+
+  return {
+    nextState: draft,
+    rooms: createdRooms,
+    message: `${createdRooms.length} unit kamar baru (${firstCode} s/d ${lastCode}) tipe ${cleanType} berhasil ditambahkan.`,
+  };
+}
+
+/**
+ * Hapus Unit Kamar (`deleteRoom`) — HANYA diizinkan jika kamar berstatus Kosong ('AVAILABLE')
+ * dan tidak memiliki penghuni aktif maupun saldo deposit aktif.
+ */
+export function applyDeleteRoom(currentState, roomId) {
+  const draft = cloneState(currentState);
+  const roomIndex = (draft.rooms || []).findIndex((r) => Number(r.id) === Number(roomId));
+  if (roomIndex === -1) {
+    throw new Error(`Kamar dengan ID ${roomId} tidak ditemukan.`);
+  }
+
+  const room = draft.rooms[roomIndex];
+  const activeTenant = (draft.tenants || []).find(
+    (t) => Number(t.roomId) === Number(room.id) && t.status === 'ACTIVE'
+  );
+  const activeDeposit = roundIdr(activeTenant?.depositAmount ?? activeTenant?.depositHeld ?? 0);
+
+  if (room.status !== 'AVAILABLE' || activeTenant || activeDeposit > 0) {
+    throw new Error(
+      `Kamar ${room.roomNumber} tidak dapat dihapus karena masih berstatus Terisi${
+        activeTenant ? ` oleh ${activeTenant.name}` : ''
+      } atau memiliki saldo deposit aktif (Akun 201). Lakukan proses Checkout terlebih dahulu.`
+    );
+  }
+
+  draft.rooms.splice(roomIndex, 1);
+
+  return {
+    nextState: draft,
+    deletedRoom: room,
+    message: `Unit kamar ${room.roomNumber} (${room.type}) berhasil dihapus dari daftar kamar.`,
+  };
+}
+
+/**
+ * PAKET B + MANAJEMEN DINAMIS: Editor Nomor, Spesifikasi Fasilitas, & Harga Kamar
+ * (Aman Terhadap Kontrak Akrual)
+ */
+export function applyUpdateRoomSpecsAndPricing(currentState, roomId, specData = {}) {
+  const draft = cloneState(currentState);
+  const todayYmd = getTodayYmd();
+
+  const room = draft.rooms.find((r) => Number(r.id) === Number(roomId));
+  if (!room) throw new Error(`Kamar dengan ID ${roomId} tidak ditemukan.`);
+
+  const requestedNumber =
+    specData.roomNumber !== undefined
+      ? String(specData.roomNumber || '').trim().toUpperCase()
+      : room.roomNumber;
+  if (!requestedNumber) {
+    throw new Error('Nomor kamar tidak boleh kosong.');
+  }
+  const duplicateNumber = draft.rooms.some(
+    (r) =>
+      Number(r.id) !== Number(room.id) &&
+      String(r.roomNumber || '').trim().toUpperCase() === requestedNumber
+  );
+  if (duplicateNumber) {
+    throw new Error(`Nomor kamar "${requestedNumber}" sudah digunakan kamar lain.`);
+  }
+
+  const cleanType =
+    String(specData.roomType || specData.type || room.type || 'Standard').trim() || 'Standard';
+  const cleanFacilities = Array.isArray(specData.facilities)
+    ? Array.from(new Set(specData.facilities.map((f) => String(f || '').trim()).filter(Boolean)))
+    : Array.isArray(room.facilities)
+    ? room.facilities
+    : defaultFacilitiesForRoomType(cleanType);
+  const newBaseRent = roundIdr(specData.baseRent ?? specData.monthlyRate ?? room.monthlyRate);
+  const newStandardDeposit = Math.max(0, roundIdr(specData.standardDeposit ?? defaultStandardDepositForRoom(room)));
+  const cleanReason = String(specData.reason || '').trim();
+  const applyToCurrentTenantNextCycle = Boolean(
+    specData.applyToCurrentTenant ?? specData.applyToCurrentTenantNextCycle
+  );
+
+  if (newBaseRent <= 0) {
+    throw new Error('Tarif sewa bulanan standar baru harus lebih besar dari Rp 0.');
+  }
+
+  const oldPrice = roundIdr(room.baseRent ?? room.monthlyRate);
+  const activeTenant = draft.tenants.find((t) => t.roomId === room.id && t.status === 'ACTIVE');
+
+  if (activeTenant && applyToCurrentTenantNextCycle && Number(activeTenant.prepaidMonthsRemaining || 0) > 0) {
+    throw new Error(
+      `Penghuni ${activeTenant.name} (${room.roomNumber}) memiliki sewa dibayar di muka (${activeTenant.prepaidMonthsRemaining} bulan pada Akun 202). Tarif kontrak berjalan tidak boleh diubah di tengah periode agar amortisasi akrual tetap seimbang.`
+    );
+  }
+
+  // Simpan kunci kontrak lama sebelum memperbarui tarif standar kamar
+  let didApplyToTenant = false;
+  if (activeTenant) {
+    if (!activeTenant.contractMonthlyRate) {
+      activeTenant.contractMonthlyRate = oldPrice;
+    }
+    if (applyToCurrentTenantNextCycle && Number(activeTenant.prepaidMonthsRemaining || 0) === 0) {
+      activeTenant.contractMonthlyRate = newBaseRent;
+      didApplyToTenant = true;
+    }
+  }
+
+  room.roomNumber = requestedNumber;
+  room.type = cleanType;
+  room.facilities = cleanFacilities;
+  room.baseRent = newBaseRent;
+  room.monthlyRate = newBaseRent;
+  room.standardDeposit = newStandardDeposit;
+
+  let priceHistoryEntry = null;
+  if (newBaseRent !== oldPrice) {
+    if (!Array.isArray(draft.roomPriceHistory)) {
+      draft.roomPriceHistory = [];
+    }
+    priceHistoryEntry = {
+      id: nextId(draft.roomPriceHistory),
+      date: todayYmd,
+      recordedAt: new Date().toISOString(),
+      roomId: room.id,
+      roomNumber: room.roomNumber,
+      oldPrice,
+      newPrice: newBaseRent,
+      reason: cleanReason || 'Penyesuaian spesifikasi & tarif kamar',
+      appliedToCurrentTenant: didApplyToTenant,
+    };
+    draft.roomPriceHistory.unshift(priceHistoryEntry);
+  }
+
+  const priceNote =
+    newBaseRent !== oldPrice
+      ? didApplyToTenant
+        ? ` Tarif standar diperbarui ${oldPrice.toLocaleString('id-ID')} → ${newBaseRent.toLocaleString('id-ID')} (berlaku untuk tagihan bulan depan penghuni aktif).`
+        : activeTenant
+        ? ` Tarif standar baru Rp ${newBaseRent.toLocaleString('id-ID')} berlaku untuk kontrak berikutnya; kontrak aktif ${activeTenant.name} tetap terkunci Rp ${roundIdr(activeTenant.contractMonthlyRate).toLocaleString('id-ID')}.`
+        : ` Tarif standar baru Rp ${newBaseRent.toLocaleString('id-ID')}.`
+      : '';
+
+  return {
+    nextState: draft,
+    room,
+    priceHistoryEntry,
+    message: `Spesifikasi & harga kamar ${room.roomNumber} berhasil diperbarui.${priceNote}`,
   };
 }
 
@@ -851,7 +1499,7 @@ export function applyMonthlyClosing(currentState, depreciationAmount = 1000000, 
 
   for (const tenant of prepaidTenants) {
     const room = draft.rooms.find((r) => r.id === tenant.roomId);
-    const rate = roundIdr(room?.monthlyRate || 0);
+    const rate = roundIdr(tenant.contractMonthlyRate || room?.monthlyRate || 0);
     if (rate > 0 && totalAmortized + rate <= availableDeferred) {
       totalAmortized += rate;
       tenant.prepaidMonthsRemaining -= 1;
@@ -889,6 +1537,228 @@ export function applyMonthlyClosing(currentState, depreciationAmount = 1000000, 
   };
 }
 
+/**
+ * TAHAP 4: Pencatatan Penarikan Pribadi Pemilik / Prive (`recordOwnerDraw`)
+ * - Validasi: amount > 0 dan amount <= saldo Kas aktual (Akun 101)
+ * - Jurnal otomatis: Debit 302 Prive / Kredit 101 Kas
+ */
+export function applyOwnerDraw(currentState, amount, notes = '') {
+  const draft = cloneState(currentState);
+  const cleanAmount = roundIdr(amount);
+  const cleanNotes = String(notes || '').trim();
+
+  if (cleanAmount <= 0) {
+    throw new Error('Nominal penarikan Prive harus lebih besar dari Rp 0.');
+  }
+
+  // Hitung saldo Kas (Akun 101) aktual dari buku besar jurnal
+  let cashDebit = 0;
+  let cashCredit = 0;
+  for (const j of draft.journals) {
+    for (const l of j.lines) {
+      if (l.accountCode === '101') {
+        cashDebit += roundIdr(l.debit);
+        cashCredit += roundIdr(l.credit);
+      }
+    }
+  }
+  const currentCashBalance = roundIdr(cashDebit - cashCredit);
+
+  if (cleanAmount > currentCashBalance) {
+    throw new Error(
+      `Nominal penarikan Prive (Rp ${cleanAmount.toLocaleString('id-ID')}) melebihi saldo Kas aktual di Akun 101 (Rp ${currentCashBalance.toLocaleString('id-ID')}).`
+    );
+  }
+
+  const descSuffix = cleanNotes ? ` — ${cleanNotes}` : '';
+  const journal = appendBalancedJournal(draft, {
+    date: new Date().toISOString(),
+    description: `Penarikan Pribadi Pemilik (Prive)${descSuffix}`,
+    referenceType: 'PRIVE',
+    lines: [
+      { accountCode: '302', debit: cleanAmount, credit: 0 },
+      { accountCode: '101', debit: 0, credit: cleanAmount },
+    ],
+  });
+
+  return {
+    nextState: draft,
+    journal,
+    amountDrawn: cleanAmount,
+    remainingCash: currentCashBalance - cleanAmount,
+    message: `Penarikan Prive sebesar Rp ${cleanAmount.toLocaleString('id-ID')} berhasil dijurnal (Dr 302 Prive / Cr 101 Kas).`,
+  };
+}
+
+export function applyUpdateCashAllocationRules(currentState, newRules) {
+  const draft = cloneState(currentState);
+  const normalized = normalizeCashAllocationRules(newRules);
+  draft.cashAllocationRules = normalized;
+
+  return {
+    nextState: draft,
+    cashAllocationRules: normalized,
+    message: `Aturan alokasi kas diperbarui: Cadangan Perawatan ${normalized.maintenanceReservePct}%, Cadangan Pajak ${normalized.taxReservePct}%, Target Prive Rp ${normalized.monthlyOwnerDrawTarget.toLocaleString('id-ID')}/bln.`,
+  };
+}
+
+/**
+ * TAHAP 4 + PAKET B: Kalkulasi Rekomendasi Alokasi Kas Cerdas (5 Kantong Kas Akrual) & Target Prive Bulanan
+ * Membagi Total Kas Tunai/Bank (Akun 101) menjadi 5 pos rekomendasi:
+ *   1. Kantong 1 — Dana Titipan Deposit (Akun 201 — Wajib Kunci 100%)
+ *   2. Kantong 2 — Cadangan Sewa Dibayar di Muka (Akun 202)
+ *   3. Kantong 3 — Cadangan Perawatan Fasilitas (Akun 104 + maintenanceReservePct% dari Pendapatan Sewa 401)
+ *   4. Kantong 4 — Cadangan Pajak Usaha (taxReservePct% dari Pendapatan Sewa 401)
+ *   5. Kantong 5 — Kas Bebas Aman Ditarik Pemilik (Safe-to-Spend) = Total Kas - (Pos 1..4)
+ */
+export function computeCashAllocation(
+  statements,
+  rules = DEFAULT_CASH_ALLOCATION_RULES,
+  journals = null
+) {
+  const { accountBalances } = statements;
+  const normalizedRules = normalizeCashAllocationRules(rules);
+
+  const totalCash = Math.max(0, roundIdr(accountBalances['101']?.balance || 0));
+  const depositLocked = Math.max(0, roundIdr(accountBalances['201']?.balance || 0));
+  const unearnedReserve = Math.max(0, roundIdr(accountBalances['202']?.balance || 0));
+  const recognizedRentRevenue = Math.max(0, roundIdr(accountBalances['401']?.balance || 0));
+
+  const accumulatedDepreciation = Math.max(0, roundIdr(accountBalances['104']?.balance || 0));
+  const revenueMaintenanceReserve = roundIdr(
+    (recognizedRentRevenue * normalizedRules.maintenanceReservePct) / 100
+  );
+  const facilityMaintenanceReserve = roundIdr(accumulatedDepreciation + revenueMaintenanceReserve);
+
+  const taxReserve = roundIdr((recognizedRentRevenue * normalizedRules.taxReservePct) / 100);
+
+  const totalReserved = roundIdr(
+    depositLocked + unearnedReserve + facilityMaintenanceReserve + taxReserve
+  );
+  const rawFreeCash = roundIdr(totalCash - totalReserved);
+  const isCashDeficit = rawFreeCash < 0;
+  const safeToSpend = isCashDeficit ? 0 : rawFreeCash;
+  const deficitAmount = isCashDeficit ? Math.abs(rawFreeCash) : 0;
+
+  // Hitung penarikan Prive (Akun 302) khusus bulan berjalan untuk membandingkan dengan target bulanan
+  const currentYm = getTodayYmd().slice(0, 7);
+  const sourceJournals = Array.isArray(journals) ? journals : statements.generalJournal || [];
+  let currentMonthOwnerDraw = 0;
+  for (const j of sourceJournals) {
+    const jYm = formatDateYmd(j.date || getTodayYmd()).slice(0, 7);
+    if (jYm !== currentYm) continue;
+    for (const l of j.lines || []) {
+      if (l.accountCode === '302') {
+        currentMonthOwnerDraw += roundIdr(l.debit) - roundIdr(l.credit);
+      }
+    }
+  }
+  currentMonthOwnerDraw = Math.max(0, roundIdr(currentMonthOwnerDraw));
+  const monthlyOwnerDrawTarget = normalizedRules.monthlyOwnerDrawTarget;
+  const monthlyDrawTargetPercent =
+    monthlyOwnerDrawTarget > 0
+      ? round2((currentMonthOwnerDraw / monthlyOwnerDrawTarget) * 100)
+      : 0;
+
+  const pctOfCash = (amt) =>
+    totalCash > 0 ? Math.round((amt / totalCash) * 1000) / 10 : 0;
+
+  // Proporsi visual Stacked Progress Bar (total bar selalu 100% dari basis perbandingan)
+  const barDenominator = Math.max(totalCash, totalReserved, 1);
+  const barPct = (amt) => Math.round((amt / barDenominator) * 1000) / 10;
+
+  const pockets = [
+    {
+      id: 'deposit',
+      number: 1,
+      accountCode: 'Akun 201',
+      name: 'Dana Titipan Deposit',
+      badge: 'Wajib Dikunci 100%',
+      amount: depositLocked,
+      percentOfCash: pctOfCash(depositLocked),
+      barPercent: barPct(depositLocked),
+      colorHex: '#141514',
+      storageAdvice: 'Sub-Rekening / Kantong Khusus Deposit (Tidak Boleh Disentuh)',
+      description:
+        'Milik penghuni yang wajib dikembalikan saat checkout. Dilarang dipakai operasional atau pribadi.',
+    },
+    {
+      id: 'unearned',
+      number: 2,
+      accountCode: 'Akun 202',
+      name: 'Cadangan Sewa Dibayar di Muka',
+      badge: 'Operasional Masa Depan',
+      amount: unearnedReserve,
+      percentOfCash: pctOfCash(unearnedReserve),
+      barPercent: barPct(unearnedReserve),
+      colorHex: '#2F5D62',
+      storageAdvice: 'Rekening Operasional Kos (Pencairan Bertahap)',
+      description:
+        'Sewa 3/6/12 bulan yang diterima di depan. Baru diakui bertahap saat Tutup Buku bulanan.',
+    },
+    {
+      id: 'maintenance_asset',
+      number: 3,
+      accountCode: `Akun 104 + ${normalizedRules.maintenanceReservePct}% (401)`,
+      name: 'Cadangan Perawatan Fasilitas',
+      badge: 'Sinking Fund Aset',
+      amount: facilityMaintenanceReserve,
+      percentOfCash: pctOfCash(facilityMaintenanceReserve),
+      barPercent: barPct(facilityMaintenanceReserve),
+      colorHex: '#B45309',
+      storageAdvice: 'Sinking Fund Perawatan & Penggantian Fasilitas Kamar',
+      description: `Akumulasi penyusutan (${accumulatedDepreciation.toLocaleString('id-ID')}) + ${normalizedRules.maintenanceReservePct}% pendapatan sewa (${revenueMaintenanceReserve.toLocaleString('id-ID')}).`,
+    },
+    {
+      id: 'tax_reserve',
+      number: 4,
+      accountCode: `${normalizedRules.taxReservePct}% Pendapatan (401)`,
+      name: 'Cadangan Pajak Usaha',
+      badge: 'Pajak UMKM / Sewa',
+      amount: taxReserve,
+      percentOfCash: pctOfCash(taxReserve),
+      barPercent: barPct(taxReserve),
+      colorHex: '#6D28D9',
+      storageAdvice: 'Kantong Setoran Pajak Bulanan / Tahunan',
+      description: `Sisihan ${normalizedRules.taxReservePct}% dari pendapatan sewa diakui (Akun 401: Rp ${recognizedRentRevenue.toLocaleString('id-ID')}).`,
+    },
+    {
+      id: 'safe_to_spend',
+      number: 5,
+      accountCode: 'Safe-to-Spend (302)',
+      name: 'Kas Bebas Aman Ditarik Pemilik',
+      badge: isCashDeficit ? 'Defisit Likuiditas' : 'Aman untuk Prive',
+      amount: safeToSpend,
+      percentOfCash: pctOfCash(safeToSpend),
+      barPercent: barPct(safeToSpend),
+      colorHex: '#0F5132',
+      storageAdvice: 'Rekening Pribadi Pemilik (Prive Terukur)',
+      description: isCashDeficit
+        ? 'Belum ada kas bebas yang aman ditarik karena total kas lebih kecil dari kewajiban & cadangan.'
+        : 'Sisa kas bersih setelah seluruh deposit, sewa di muka, perawatan, dan pajak diamankan.',
+    },
+  ];
+
+  return {
+    totalCash,
+    totalReserved,
+    safeToSpend,
+    rawFreeCash,
+    isCashDeficit,
+    deficitAmount,
+    recognizedRentRevenue,
+    accumulatedDepreciation,
+    revenueMaintenanceReserve,
+    taxReserve,
+    ownerDrawsTotal: roundIdr(accountBalances['302']?.balance || 0),
+    currentMonthOwnerDraw,
+    monthlyOwnerDrawTarget,
+    monthlyDrawTargetPercent,
+    rules: normalizedRules,
+    pockets,
+  };
+}
+
 /* ============================================================================
    SEED DATA GENERATOR (10 Kamar + Variasi Lunas, Mendekati Jatuh Tempo, Menunggak 1-7 & 8-30 Hari)
    ============================================================================ */
@@ -896,23 +1766,28 @@ export function createSeededState() {
   const todayYmd = getTodayYmd();
 
   let state = {
-    version: 2,
+    version: 6,
+    kostProfile: { ...DEFAULT_KOST_PROFILE },
     rooms: [
-      { id: 1, roomNumber: 'K-01', type: 'VIP', monthlyRate: 1100000, status: 'AVAILABLE', totalMaintenanceCost: 0 },
-      { id: 2, roomNumber: 'K-02', type: 'STANDAR', monthlyRate: 800000, status: 'AVAILABLE', totalMaintenanceCost: 0 },
-      { id: 3, roomNumber: 'K-03', type: 'STANDAR', monthlyRate: 800000, status: 'AVAILABLE', totalMaintenanceCost: 0 },
-      { id: 4, roomNumber: 'K-04', type: 'STANDAR', monthlyRate: 800000, status: 'AVAILABLE', totalMaintenanceCost: 0 },
-      { id: 5, roomNumber: 'K-05', type: 'VIP', monthlyRate: 1100000, status: 'AVAILABLE', totalMaintenanceCost: 0 },
-      { id: 6, roomNumber: 'K-06', type: 'STANDAR', monthlyRate: 800000, status: 'AVAILABLE', totalMaintenanceCost: 0 },
-      { id: 7, roomNumber: 'K-07', type: 'STANDAR', monthlyRate: 800000, status: 'AVAILABLE', totalMaintenanceCost: 0 },
-      { id: 8, roomNumber: 'K-08', type: 'VIP', monthlyRate: 1100000, status: 'AVAILABLE', totalMaintenanceCost: 0 },
-      { id: 9, roomNumber: 'K-09', type: 'STANDAR', monthlyRate: 800000, status: 'AVAILABLE', totalMaintenanceCost: 0 },
-      { id: 10, roomNumber: 'K-10', type: 'STANDAR', monthlyRate: 800000, status: 'AVAILABLE', totalMaintenanceCost: 0 },
+      { id: 1, roomNumber: 'K-01', type: 'VIP Kamar Mandi Dalam', baseRent: 1100000, monthlyRate: 1100000, standardDeposit: 1000000, facilities: defaultFacilitiesForRoomType('VIP'), status: 'AVAILABLE', totalMaintenanceCost: 0 },
+      { id: 2, roomNumber: 'K-02', type: 'Standard', baseRent: 800000, monthlyRate: 800000, standardDeposit: 500000, facilities: defaultFacilitiesForRoomType('Standard'), status: 'AVAILABLE', totalMaintenanceCost: 0 },
+      { id: 3, roomNumber: 'K-03', type: 'Deluxe AC', baseRent: 800000, monthlyRate: 800000, standardDeposit: 500000, facilities: defaultFacilitiesForRoomType('Deluxe AC'), status: 'AVAILABLE', totalMaintenanceCost: 0 },
+      { id: 4, roomNumber: 'K-04', type: 'Deluxe AC', baseRent: 800000, monthlyRate: 800000, standardDeposit: 500000, facilities: defaultFacilitiesForRoomType('Deluxe AC'), status: 'AVAILABLE', totalMaintenanceCost: 0 },
+      { id: 5, roomNumber: 'K-05', type: 'VIP Kamar Mandi Dalam', baseRent: 1100000, monthlyRate: 1100000, standardDeposit: 1000000, facilities: defaultFacilitiesForRoomType('VIP'), status: 'AVAILABLE', totalMaintenanceCost: 0 },
+      { id: 6, roomNumber: 'K-06', type: 'Standard', baseRent: 800000, monthlyRate: 800000, standardDeposit: 500000, facilities: defaultFacilitiesForRoomType('Standard'), status: 'AVAILABLE', totalMaintenanceCost: 0 },
+      { id: 7, roomNumber: 'K-07', type: 'Standard', baseRent: 800000, monthlyRate: 800000, standardDeposit: 500000, facilities: defaultFacilitiesForRoomType('Standard'), status: 'AVAILABLE', totalMaintenanceCost: 0 },
+      { id: 8, roomNumber: 'K-08', type: 'VIP Kamar Mandi Dalam', baseRent: 1100000, monthlyRate: 1100000, standardDeposit: 1000000, facilities: defaultFacilitiesForRoomType('VIP'), status: 'AVAILABLE', totalMaintenanceCost: 0 },
+      { id: 9, roomNumber: 'K-09', type: 'Standard', baseRent: 800000, monthlyRate: 800000, standardDeposit: 500000, facilities: defaultFacilitiesForRoomType('Standard'), status: 'AVAILABLE', totalMaintenanceCost: 0 },
+      { id: 10, roomNumber: 'K-10', type: 'Deluxe AC', baseRent: 800000, monthlyRate: 800000, standardDeposit: 500000, facilities: defaultFacilitiesForRoomType('Deluxe AC'), status: 'AVAILABLE', totalMaintenanceCost: 0 },
     ],
     tenants: [],
     expenses: [],
     journals: [],
     checkoutHistory: [],
+    paymentReceipts: [],
+    roomPriceHistory: [],
+    lateFeePolicy: { ...DEFAULT_LATE_FEE_POLICY },
+    cashAllocationRules: { ...DEFAULT_CASH_ALLOCATION_RULES },
     lastFairBillSplit: null,
   };
 
@@ -1062,6 +1937,65 @@ export function createSeededState() {
   // 1 Kali Tutup Buku Bulanan (Amortisasi 202->401 & Penyusutan 504->104)
   state = applyMonthlyClosing(state, 1000000, `${addDaysYmd(todayYmd, -2)}T23:59:00.000Z`).nextState;
 
+  // 3 Kuitansi Digital Dummy Awal (merepresentasikan pembayaran sewa kamar Lunas yang sudah terjurnal di atas)
+  const ymSeed = todayYmd.slice(0, 7).replace('-', '');
+  state.paymentReceipts = [
+    {
+      id: 3,
+      receiptNumber: `KWT-${ymSeed}-0003`,
+      paymentDate: addDaysYmd(todayYmd, -12),
+      recordedAt: `${addDaysYmd(todayYmd, -12)}T11:05:00.000Z`,
+      tenantId: 3,
+      tenantName: 'Nadia Putri',
+      tenantPhone: '081234560003',
+      roomId: 3,
+      roomNumber: 'K-03',
+      roomType: 'STANDAR',
+      billingPeriod: `${formatBillingPeriodLabel(todayYmd)} (Sewa Bulanan)`,
+      baseRentAmount: 800000,
+      lateFeePaid: 0,
+      totalPaid: 800000,
+      paymentMethod: 'QRIS / E-Wallet',
+      journalId: 6,
+    },
+    {
+      id: 2,
+      receiptNumber: `KWT-${ymSeed}-0002`,
+      paymentDate: addDaysYmd(todayYmd, -30),
+      recordedAt: `${addDaysYmd(todayYmd, -30)}T09:20:00.000Z`,
+      tenantId: 5,
+      tenantName: 'Aulia Rahman',
+      tenantPhone: '081234560005',
+      roomId: 5,
+      roomNumber: 'K-05',
+      roomType: 'VIP',
+      billingPeriod: `${formatBillingPeriodLabel(addDaysYmd(todayYmd, -30))} (Termin 3 Bulan)`,
+      baseRentAmount: 3300000,
+      lateFeePaid: 0,
+      totalPaid: 3300000,
+      paymentMethod: 'Transfer Bank',
+      journalId: 9,
+    },
+    {
+      id: 1,
+      receiptNumber: `KWT-${ymSeed}-0001`,
+      paymentDate: addDaysYmd(todayYmd, -32),
+      recordedAt: `${addDaysYmd(todayYmd, -32)}T09:10:00.000Z`,
+      tenantId: 1,
+      tenantName: 'Dimas Pratama',
+      tenantPhone: '081234560001',
+      roomId: 1,
+      roomNumber: 'K-01',
+      roomType: 'VIP',
+      billingPeriod: `${formatBillingPeriodLabel(addDaysYmd(todayYmd, -32))} (Termin 6 Bulan)`,
+      baseRentAmount: 6600000,
+      lateFeePaid: 0,
+      totalPaid: 6600000,
+      paymentMethod: 'Transfer Bank',
+      journalId: 2,
+    },
+  ];
+
   return state;
 }
 
@@ -1176,18 +2110,29 @@ export function computeFinancialStatements(state) {
 
 export function computeEnrichedRooms(state) {
   const todayYmd = getTodayYmd();
+  const policy = normalizeLateFeePolicy(state.lateFeePolicy);
 
   return state.rooms.map((room) => {
     const rawTenant =
       state.tenants.find((t) => t.roomId === room.id && t.status === 'ACTIVE') || null;
-    const billing = rawTenant ? evaluateTenantBilling(rawTenant, room, todayYmd) : null;
+    const billing = rawTenant ? evaluateTenantBilling(rawTenant, room, todayYmd, policy) : null;
     const activeTenant = rawTenant && billing ? { ...rawTenant, ...billing } : null;
 
+    const effectiveMonthlyRate = roundIdr(
+      activeTenant?.contractMonthlyRate || room.baseRent || room.monthlyRate
+    );
     const maintenanceRatioPercent =
-      room.monthlyRate > 0 ? round2((room.totalMaintenanceCost / room.monthlyRate) * 100) : 0;
+      effectiveMonthlyRate > 0 ? round2((room.totalMaintenanceCost / effectiveMonthlyRate) * 100) : 0;
 
     return {
       ...room,
+      baseRent: roundIdr(room.baseRent ?? room.monthlyRate),
+      monthlyRate: roundIdr(room.monthlyRate ?? room.baseRent),
+      standardDeposit: defaultStandardDepositForRoom(room),
+      facilities: Array.isArray(room.facilities)
+        ? room.facilities
+        : defaultFacilitiesForRoomType(room.type),
+      contractMonthlyRate: activeTenant ? effectiveMonthlyRate : null,
       tenantName: activeTenant?.name || null,
       dueDate: billing?.dueDate || null,
       paymentStatus: billing?.paymentStatus || null,
@@ -1197,13 +2142,13 @@ export function computeEnrichedRooms(state) {
       billing,
       activeTenant,
       unitEconomics: {
-        monthlyRate: room.monthlyRate,
+        monthlyRate: effectiveMonthlyRate,
         totalMaintenanceCost: room.totalMaintenanceCost,
         maintenanceRatioPercent,
         isVampireRoomWarning: maintenanceRatioPercent > 30,
         estimatedNetUnitContribution:
           room.status === 'OCCUPIED'
-            ? room.monthlyRate - room.totalMaintenanceCost
+            ? effectiveMonthlyRate - room.totalMaintenanceCost
             : -room.totalMaintenanceCost,
       },
     };
@@ -1212,11 +2157,12 @@ export function computeEnrichedRooms(state) {
 
 export function computeEnrichedTenants(state) {
   const todayYmd = getTodayYmd();
+  const policy = normalizeLateFeePolicy(state.lateFeePolicy);
 
   return state.tenants.map((t) => {
     const room = state.rooms.find((r) => r.id === t.roomId) || null;
     const billing =
-      t.status === 'ACTIVE' && room ? evaluateTenantBilling(t, room, todayYmd) : null;
+      t.status === 'ACTIVE' && room ? evaluateTenantBilling(t, room, todayYmd, policy) : null;
     return {
       ...t,
       depositAmount: roundIdr(t.depositAmount ?? t.depositHeld ?? 0),
@@ -1249,7 +2195,7 @@ export function computeReceivablesAging(enrichedRooms) {
 
   for (const room of occupiedWithBilling) {
     const b = room.billing;
-    if (b.paymentStatus === 'Menunggak') {
+    if (b.isOverdue || b.paymentStatus === 'Menunggak' || b.paymentStatus === 'Menunggak (Masa Tenggang)') {
       totalOverdueCount += 1;
       totalPrincipalOverdue += b.principalDue;
       totalAccruedLateFees += b.accruedLateFee;
@@ -1504,11 +2450,12 @@ export function computeDashboardAnalytics(state, statements) {
  */
 export function computeWhatIfSimulation(state, statements, params = {}) {
   const { rooms } = state;
-  const totalRooms = rooms.length > 0 ? rooms.length : 10;
+  const totalRooms = rooms.length;
+  const effectiveTotalRooms = Math.max(1, totalRooms);
   const currentOccupiedRooms = rooms.filter((r) => r.status === 'OCCUPIED').length;
   const averageMonthlyRate =
     rooms.length > 0
-      ? Math.round(rooms.reduce((sum, r) => sum + r.monthlyRate, 0) / rooms.length)
+      ? Math.round(rooms.reduce((sum, r) => sum + roundIdr(r.baseRent ?? r.monthlyRate), 0) / rooms.length)
       : 850000;
 
   const { accountBalances, incomeStatement } = statements;
@@ -1567,7 +2514,7 @@ export function computeWhatIfSimulation(state, statements, params = {}) {
     const profit = rev - simulatedTotalOperatingCost;
     breakEvenCurve.push({
       occupiedRooms: occ,
-      occupancyPercent: round2((occ / totalRooms) * 100),
+      occupancyPercent: totalRooms > 0 ? round2((occ / effectiveTotalRooms) * 100) : 0,
       revenue: rev,
       operatingCost: simulatedTotalOperatingCost,
       operatingProfit: profit,
@@ -1770,49 +2717,156 @@ export function computeWhatIfSimulation(state, statements, params = {}) {
 }
 
 /**
- * Generator template pesan pengingat WhatsApp otomatis untuk pemilik kos.
+ * Rekomendasi otomatis level pesan WhatsApp berdasarkan hari keterlambatan & masa tenggang.
  */
-export function buildWhatsAppReminderMessage(room) {
-  const tenant = room.activeTenant;
-  const b = room.billing;
+export function getRecommendedWaLevel(billing) {
+  if (!billing) return 1;
+  if (billing.daysOverdue >= 14 || billing.isMaxCapped) return 3;
+  if (billing.daysOverdue > (billing.gracePeriodDays ?? DEFAULT_LATE_FEE_POLICY.gracePeriodDays)) {
+    return 2;
+  }
+  return 1;
+}
+
+/**
+ * Generator template pesan pengingat WhatsApp Bertingkat (3 Level) otomatis untuk pemilik kos:
+ * - Level 1: Pengingat Ramah (H-3 s/d Masa Tenggang)
+ * - Level 2: Teguran Jatuh Tempo (Telat > Masa Tenggang)
+ * - Level 3: Peringatan Terakhir (Tunggakan Berat / >= 14 Hari / Denda Maksimal)
+ */
+export function buildWhatsAppReminderMessage(
+  room,
+  level = 'AUTO',
+  lateFeePolicy = DEFAULT_LATE_FEE_POLICY,
+  kostProfile = DEFAULT_KOST_PROFILE
+) {
+  const tenant = room?.activeTenant;
+  const b = room?.billing;
   if (!tenant || !b) return '';
 
+  const policy = normalizeLateFeePolicy(lateFeePolicy);
+  const profile = normalizeKostProfile(kostProfile);
+  const resolvedLevel =
+    level === 1 || level === 2 || level === 3 ? level : getRecommendedWaLevel(b);
+
   const fmt = (val) => `Rp ${Math.round(Number(val || 0)).toLocaleString('id-ID')}`;
-  const principal = roundIdr(room.monthlyRate);
+  const principal = roundIdr(room.contractMonthlyRate || room.monthlyRate);
   const lateFee = b.daysOverdue > 0 ? b.accruedLateFee : 0;
   const total = principal + lateFee;
+  const signature = `— ${profile.ownerName} (${profile.kostName} • WA ${profile.kostPhone})`;
 
-  const statusLine =
-    b.daysOverdue > 0
-      ? `Status: *Menunggak ${b.daysOverdue} hari* dari tanggal jatuh tempo.`
-      : b.daysUntilDue === 0
-      ? 'Status: *Jatuh tempo hari ini*.'
-      : b.daysUntilDue <= 3
-      ? `Status: *Mendekati jatuh tempo (H-${b.daysUntilDue})*.`
-      : 'Status: Pengingat jadwal sewa bulan berikutnya.';
+  if (resolvedLevel === 1) {
+    const timingNote =
+      b.daysOverdue > 0 && b.isInGracePeriod
+        ? `Saat ini pembayaran melewati jatuh tempo *${b.daysOverdue} hari* namun masih dalam *Masa Tenggang (${policy.gracePeriodDays} hari)* sehingga *belum dikenakan denda*.`
+        : b.daysUntilDue === 0
+        ? 'Mengingatkan dengan hormat bahwa masa sewa kamar jatuh tempo *hari ini*.'
+        : b.daysUntilDue > 0 && b.daysUntilDue <= 3
+        ? `Mengingatkan dengan hormat bahwa jadwal pembayaran sewa akan jatuh tempo dalam *${b.daysUntilDue} hari* ke depan.`
+        : 'Berikut informasi jadwal pembayaran sewa kamar periode berjalan.';
 
-  const lines = [
-    `Halo Kak *${tenant.name}*,`,
-    '',
-    `Berikut pengingat tagihan sewa kos untuk kamar *${room.roomNumber}* (${room.type}):`,
-    `• Tanggal Jatuh Tempo: *${b.dueDate}*`,
-    `• ${statusLine}`,
-    `• Sewa Pokok Bulanan: ${fmt(principal)}`,
-  ];
-
-  if (lateFee > 0) {
-    lines.push(
-      `• Denda Keterlambatan (${b.daysOverdue} hari × ${fmt(b.lateFeePerDay)}/hari): ${fmt(lateFee)}`
-    );
+    return [
+      `Halo Kak *${tenant.name}*, semoga sehat selalu 🙏`,
+      '',
+      `${timingNote}`,
+      '',
+      `*Rincian Tagihan ${profile.kostName} — Kamar ${room.roomNumber} (${room.type}):*`,
+      `• Alamat: ${profile.kostAddress}`,
+      `• Tanggal Jatuh Tempo: *${b.dueDate}*`,
+      `• Sewa Pokok Bulanan: *${fmt(principal)}*`,
+      `• Denda Keterlambatan: *Rp 0* (Masa Tenggang ${policy.gracePeriodDays} hari)`,
+      `• *Total Pembayaran: ${fmt(principal)}*`,
+      '',
+      'Mohon konfirmasi bukti transfer apabila sudah melakukan pembayaran agar kuitansi digital resmi segera kami terbitkan. Terima kasih atas kerja samanya.',
+      signature,
+      '_Dikelola dengan KELOLAKOSTT_',
+    ].join('\n');
   }
 
-  lines.push(`• *Total Tagihan: ${fmt(total)}*`);
+  if (resolvedLevel === 2) {
+    const feeDetail =
+      lateFee > 0
+        ? `${b.chargeableDays} hari efektif × ${fmt(policy.dailyFeeAmount)}/hari${
+            b.isMaxCapped ? ` (Batas Maks ${policy.maxFeePercentage}%)` : ''
+          }`
+        : `Tarif denda ${fmt(policy.dailyFeeAmount)}/hari setelah masa tenggang ${policy.gracePeriodDays} hari`;
+
+    return [
+      `Yth. Kak *${tenant.name}* (Kamar *${room.roomNumber}* — ${profile.kostName}),`,
+      '',
+      `Kami menginformasikan bahwa pembayaran sewa kamar Anda telah melewati jatuh tempo (*${b.dueDate}*) selama *${Math.max(
+        1,
+        b.daysOverdue
+      )} hari* dan masa tenggang *${policy.gracePeriodDays} hari* telah berakhir, sehingga denda keterlambatan harian telah berjalan.`,
+      '',
+      `*Rincian Tagihan Terkini:*`,
+      `• Sewa Pokok Bulanan: ${fmt(principal)}`,
+      `• Denda Keterlambatan (${feeDetail}): ${fmt(lateFee)}`,
+      `• *Total Tagihan Harus Dilunasi: ${fmt(total)}*`,
+      '',
+      'Mohon segera menyelesaikan pembayaran hari ini untuk menghentikan penambahan denda harian berikutnya. Terima kasih.',
+      signature,
+      '_Dikelola dengan KELOLAKOSTT_',
+    ].join('\n');
+  }
+
+  // Level 3: Peringatan Terakhir (Tunggakan Berat / > 14 Hari)
+  const maxCapNominal = Math.round((principal * policy.maxFeePercentage) / 100);
+  return [
+    `*[PERINGATAN TERAKHIR — TUNGGAKAN SEWA ${profile.kostName.toUpperCase()} KAMAR ${room.roomNumber}]*`,
+    `Kepada Yth. *${tenant.name}*,`,
+    '',
+    `Menindaklanjuti tagihan sewa kamar *${room.roomNumber} (${room.type})* di *${profile.kostName}* (${profile.kostAddress}) dengan jatuh tempo *${b.dueDate}* yang telah menunggak *${Math.max(
+      1,
+      b.daysOverdue
+    )} hari*, bersama ini kami sampaikan pemberitahuan resmi terakhir:`,
+    '',
+    `• Tunggakan Sewa Pokok: ${fmt(principal)}`,
+    `• Akumulasi Denda Keterlambatan: ${fmt(lateFee)} ${
+      b.isMaxCapped
+        ? `(Telah mencapai batas maksimal ${policy.maxFeePercentage}% sewa)`
+        : `(Batas maks ${policy.maxFeePercentage}% = ${fmt(maxCapNominal)})`
+    }`,
+    `• *TOTAL KEWAJIBAN TERTUNGGAK: ${fmt(total)}*`,
+    '',
+    'Apabila pelunasan belum diterima dalam *1×24 jam*, manajemen akan melakukan *evaluasi penghentian kelanjutan sewa kamar* serta memperhitungkan kewajiban tertunggak terhadap uang deposit kamar sesuai ketentuan kos.',
+    '',
+    'Harap segera menghubungi pengelola dan mengirimkan bukti pelunasan.',
+    signature,
+    '_Dikelola dengan KELOLAKOSTT_',
+  ].join('\n');
+}
+
+/**
+ * Ringkasan Kuitansi Digital siap kirim ke WhatsApp penghuni.
+ */
+export function buildReceiptWhatsAppSummary(receipt, kostProfile = DEFAULT_KOST_PROFILE) {
+  if (!receipt) return '';
+  const profile = normalizeKostProfile(kostProfile);
+  const fmt = (val) => `Rp ${Math.round(Number(val || 0)).toLocaleString('id-ID')}`;
+  const lines = [
+    `✅ *KUITANSI PEMBAYARAN RESMI — ${profile.kostName.toUpperCase()}*`,
+    `${profile.kostAddress} • WA ${profile.kostPhone}`,
+    `No. Kuitansi: *${receipt.receiptNumber}*`,
+    `Tanggal Bayar: ${receipt.paymentDate}`,
+    '',
+    `Telah diterima pembayaran dari:`,
+    `• Nama Penghuni: *${receipt.tenantName}*`,
+    `• Kamar: *${receipt.roomNumber}* (${receipt.roomType || 'KOS'})`,
+    `• Periode: ${receipt.billingPeriod}`,
+    `• Sewa Pokok: ${fmt(receipt.baseRentAmount)}`,
+  ];
+  if (Number(receipt.lateFeePaid) > 0) {
+    lines.push(`• Denda Keterlambatan: ${fmt(receipt.lateFeePaid)}`);
+  }
+  lines.push(`• Metode Bayar: ${receipt.paymentMethod || 'Transfer / Tunai'}`);
+  lines.push(`• *TOTAL DIBAYAR: ${fmt(receipt.totalPaid)}*`);
+  lines.push(`• Status: *LUNAS*`);
   lines.push('');
   lines.push(
-    'Mohon konfirmasi setelah melakukan pembayaran agar status kamar segera diperbarui menjadi *Lunas*. Terima kasih.'
+    `Terima kasih atas pembayaran tepat waktu dan kepercayaan Anda tinggal di ${profile.kostName} 🙏`
   );
-  lines.push('— Pengelola KOSTNARA');
-
+  lines.push(`— ${profile.ownerName} (Dikelola dengan KELOLAKOSTT)`);
   return lines.join('\n');
 }
 
@@ -1825,8 +2879,107 @@ export function migrateLegacyState(parsed) {
   const migrated = cloneState(parsed);
   let didMigrate = false;
 
+  if (!migrated.kostProfile || typeof migrated.kostProfile !== 'object') {
+    migrated.kostProfile = { ...DEFAULT_KOST_PROFILE };
+    didMigrate = true;
+  } else {
+    migrated.kostProfile = normalizeKostProfile(migrated.kostProfile);
+  }
+
   if (!Array.isArray(migrated.checkoutHistory)) {
     migrated.checkoutHistory = [];
+    didMigrate = true;
+  } else {
+    migrated.checkoutHistory = migrated.checkoutHistory.map((item, idx) => {
+      const hasDeadline = Boolean(item.refundDeadlineDate);
+      const hasStatus = Boolean(item.refundStatus);
+      const hasHandoverNo = Boolean(item.handoverNumber);
+      const hasEvidenceField = item.evidencePhotoUrl !== undefined;
+      if (hasDeadline && hasStatus && hasHandoverNo && hasEvidenceField) {
+        return item;
+      }
+      didMigrate = true;
+      const coDate = item.checkoutDate || todayYmd;
+      const ym = String(coDate).slice(0, 7).replace('-', '');
+      const netRef = roundIdr(item.netRefund || 0);
+      return {
+        ...item,
+        handoverNumber: item.handoverNumber || `BA-${ym}-${String(item.id || idx + 1).padStart(4, '0')}`,
+        refundDeadlineDate: item.refundDeadlineDate || addDaysYmd(coDate, 3),
+        refundStatus: item.refundStatus || (netRef > 0 ? 'Menunggu Transfer' : 'Selesai / Nihil'),
+        refundTransferredAt: item.refundTransferredAt ?? (netRef > 0 ? null : item.recordedAt || new Date().toISOString()),
+        evidencePhotoUrl: item.evidencePhotoUrl ?? '',
+      };
+    });
+  }
+
+  if (!migrated.lateFeePolicy || typeof migrated.lateFeePolicy !== 'object') {
+    migrated.lateFeePolicy = { ...DEFAULT_LATE_FEE_POLICY };
+    didMigrate = true;
+  } else {
+    migrated.lateFeePolicy = normalizeLateFeePolicy(migrated.lateFeePolicy);
+  }
+
+  if (!migrated.cashAllocationRules || typeof migrated.cashAllocationRules !== 'object') {
+    migrated.cashAllocationRules = { ...DEFAULT_CASH_ALLOCATION_RULES };
+    didMigrate = true;
+  } else {
+    migrated.cashAllocationRules = normalizeCashAllocationRules(migrated.cashAllocationRules);
+  }
+
+  if (!Array.isArray(migrated.roomPriceHistory)) {
+    migrated.roomPriceHistory = [];
+    didMigrate = true;
+  }
+
+  migrated.rooms = (migrated.rooms || []).map((rm) => {
+    const hasFacilities = Array.isArray(rm.facilities);
+    const hasBaseRent = rm.baseRent !== undefined && rm.baseRent !== null;
+    const hasStdDeposit = rm.standardDeposit !== undefined && rm.standardDeposit !== null;
+    if (hasFacilities && hasBaseRent && hasStdDeposit) {
+      return rm;
+    }
+    didMigrate = true;
+    return {
+      ...rm,
+      baseRent: roundIdr(rm.baseRent ?? rm.monthlyRate ?? 800000),
+      monthlyRate: roundIdr(rm.monthlyRate ?? rm.baseRent ?? 800000),
+      standardDeposit: defaultStandardDepositForRoom(rm),
+      facilities: Array.isArray(rm.facilities)
+        ? rm.facilities
+        : defaultFacilitiesForRoomType(rm.type),
+    };
+  });
+
+  if (!Array.isArray(migrated.paymentReceipts)) {
+    // Sediakan kuitansi awal dari transaksi pembayaran/check-in lunas yang sudah ada tanpa menyentuh jurnal
+    const ymSeed = todayYmd.slice(0, 7).replace('-', '');
+    const paidTenants = (migrated.tenants || [])
+      .filter((t) => t.status === 'ACTIVE' && t.isPaidOnTime !== false)
+      .slice(0, 3);
+    migrated.paymentReceipts = paidTenants.map((t, idx) => {
+      const rm = (migrated.rooms || []).find((r) => r.id === t.roomId);
+      const amt = roundIdr(rm?.monthlyRate || 800000);
+      const payYmd = formatDateYmd(t.checkInDate || todayYmd);
+      return {
+        id: idx + 1,
+        receiptNumber: `KWT-${ymSeed}-${String(idx + 1).padStart(4, '0')}`,
+        paymentDate: payYmd,
+        recordedAt: new Date().toISOString(),
+        tenantId: t.id,
+        tenantName: t.name,
+        tenantPhone: t.phone || '',
+        roomId: rm?.id || t.roomId,
+        roomNumber: rm?.roomNumber || `K-0${idx + 1}`,
+        roomType: rm?.type || 'STANDAR',
+        billingPeriod: `${formatBillingPeriodLabel(payYmd)} (Sewa Kamar)`,
+        baseRentAmount: amt,
+        lateFeePaid: 0,
+        totalPaid: amt,
+        paymentMethod: 'Transfer / Tunai',
+        journalId: null,
+      };
+    });
     didMigrate = true;
   }
 
@@ -1835,15 +2988,16 @@ export function migrateLegacyState(parsed) {
   let allocatedDeposit = 0;
 
   migrated.tenants = (migrated.tenants || []).map((t, idx) => {
+    const room = (migrated.rooms || []).find((r) => r.id === t.roomId);
     const hasDue = Boolean(t.dueDate) && t.lateFeePerDay !== undefined && t.assessedLateFee !== undefined;
     const hasDepositAmount = t.depositAmount !== undefined && t.depositAmount !== null;
-    if (hasDue && hasDepositAmount) {
+    const hasContractRate = t.contractMonthlyRate !== undefined && t.contractMonthlyRate !== null;
+    if (hasDue && hasDepositAmount && hasContractRate) {
       if (t.status === 'ACTIVE') allocatedDeposit += roundIdr(t.depositAmount);
       return t;
     }
 
     didMigrate = true;
-    const room = (migrated.rooms || []).find((r) => r.id === t.roomId);
 
     // Sinkronkan depositAmount dari depositHeld yang sudah tercatat di Akun 201 agar Neraca tidak pernah pecah
     let resolvedDeposit = roundIdr(t.depositAmount ?? t.depositHeld ?? 0);
@@ -1852,7 +3006,7 @@ export function migrateLegacyState(parsed) {
     } else if (t.depositAmount === undefined && t.depositHeld === undefined) {
       // Hanya bila benar-benar data legacy tanpa depositHeld & tanpa depositAmount:
       // ambil dari sisa saldo 201 yang belum teralokasi (atau fallback 500rb + jurnal penyeimbang Dr 101 / Cr 201)
-      const fallbackVal = room?.type === 'VIP' ? 1000000 : 500000;
+      const fallbackVal = String(room?.type || '').toUpperCase().includes('VIP') ? 1000000 : 500000;
       if (booked201 - allocatedDeposit >= fallbackVal) {
         resolvedDeposit = fallbackVal;
       } else {
@@ -1882,14 +3036,25 @@ export function migrateLegacyState(parsed) {
         ? addDaysYmd(todayYmd, 2)
         : addDaysYmd(todayYmd, 20);
 
-    const lateFeePerDay = roundIdr(t.lateFeePerDay ?? DEFAULT_LATE_FEE_PER_DAY);
+    const lateFeePerDay = roundIdr(
+      t.lateFeePerDay ?? migrated.lateFeePolicy?.dailyFeeAmount ?? DEFAULT_LATE_FEE_PER_DAY
+    );
+    const contractMonthlyRate = roundIdr(
+      t.contractMonthlyRate ?? room?.baseRent ?? room?.monthlyRate ?? 800000
+    );
     const evaluated =
       room && fallbackDueDate
-        ? evaluateTenantBilling({ dueDate: fallbackDueDate, lateFeePerDay }, room, todayYmd)
+        ? evaluateTenantBilling(
+            { dueDate: fallbackDueDate, lateFeePerDay, contractMonthlyRate },
+            room,
+            todayYmd,
+            migrated.lateFeePolicy
+          )
         : { paymentStatus: 'Lunas', accruedLateFee: 0 };
 
     return {
       ...t,
+      contractMonthlyRate,
       depositHeld: resolvedDeposit,
       depositAmount: resolvedDeposit,
       dueDate: t.dueDate ?? fallbackDueDate,
@@ -1902,7 +3067,7 @@ export function migrateLegacyState(parsed) {
   });
 
   if (didMigrate) {
-    migrated.version = 3;
+    migrated.version = 6;
   }
 
   return { state: migrated, didMigrate };
@@ -1913,18 +3078,19 @@ export function migrateLegacyState(parsed) {
  */
 export function loadInitialState() {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(STORAGE_KEY) ||
+      window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (
         parsed &&
         Array.isArray(parsed.rooms) &&
         Array.isArray(parsed.tenants) &&
-        Array.isArray(parsed.journals) &&
-        parsed.rooms.length > 0
+        Array.isArray(parsed.journals)
       ) {
         const { state, didMigrate } = migrateLegacyState(parsed);
-        if (didMigrate) {
+        if (didMigrate || !window.localStorage.getItem(STORAGE_KEY)) {
           saveStateToStorage(state);
         }
         return state;

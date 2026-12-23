@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Naskah Presentasi Aplikasi KELOLAKOSTT v1.0 — Kelompok 5 FEB UMS</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap');
+
+    :root {
+      --mint: #00AB6B;
+      --mint-dark: #008754;
+      --mint-soft: #E8F8F2;
+      --mint-border: #A7F3D0;
+      --sky-soft: #F0F9FF;
+      --sky-border: #BAE6FD;
+      --sky-dark: #0369A1;
+      --amber-soft: #FFFBEB;
+      --amber-border: #FDE68A;
+      --amber-dark: #B45309;
+      --slate-900: #0F172A;
+      --slate-800: #1E293B;
+      --slate-700: #334155;
+      --slate-600: #475569;
+      --slate-500: #64748B;
+      --slate-200: #E2E8F0;
+      --slate-100: #F1F5F9;
+      --slate-50: #F8FAFC;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+      color: var(--slate-800);
+      background: #E2E8F0;
+      line-height: 1.5;
+      font-size: 9.6pt;
+    }
+
+    code, .mono {
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    code {
+      background: var(--slate-100);
+      color: var(--slate-900);
+      padding: 1px 4px;
+      border-radius: 4px;
+      font-size: 8.6pt;
+      font-weight: 600;
+    }
+
+    .doc-container {
+      max-width: 210mm;
+      margin: 20px auto;
+      background: #FFFFFF;
+      padding: 14mm 15mm;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    }
+
+    /* ================= COVER ================= */
+    .cover-page {
+      min-height: 262mm;
+      border: 2px solid var(--slate-900);
+      border-radius: 14px;
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      page-break-after: always;
+      break-after: page;
+      background: linear-gradient(180deg, #ECFDF5 0%, #FFFFFF 36%, #FFFFFF 100%);
+    }
+
+    .cover-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1.5px solid var(--slate-900);
+      padding-bottom: 12px;
+    }
+
+    .brand-block {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-square {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--mint);
+      color: #FFFFFF;
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-weight: 800;
+      font-size: 20pt;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-name {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 16pt;
+      font-weight: 800;
+      color: var(--slate-900);
+      line-height: 1.1;
+    }
+
+    .brand-tag {
+      font-size: 8.5pt;
+      font-weight: 600;
+      color: var(--mint-dark);
+    }
+
+    .version-pill {
+      background: var(--mint-soft);
+      border: 1.5px solid var(--mint);
+      color: var(--mint-dark);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 8.2pt;
+      font-weight: 700;
+    }
+
+    .cover-eyebrow {
+      font-size: 8.6pt;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--mint-dark);
+      margin-bottom: 8px;
+    }
+
+    .cover-title {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 26pt;
+      font-weight: 800;
+      color: var(--slate-900);
+      line-height: 1.14;
+      letter-spacing: -0.02em;
+      margin: 0 0 10px 0;
+    }
+
+    .cover-subtitle {
+      font-size: 12pt;
+      color: var(--slate-600);
+      margin: 0 0 18px 0;
+      font-weight: 500;
+    }
+
+    .cover-meta-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .meta-card {
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .meta-label {
+      font-size: 7.4pt;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--slate-500);
+      font-weight: 700;
+    }
+
+    .meta-value {
+      font-size: 10pt;
+      font-weight: 700;
+      color: var(--slate-900);
+      margin-top: 2px;
+    }
+
+    .identity-card {
+      border: 1.5px solid var(--slate-900);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+
+    .identity-head {
+      background: var(--slate-900);
+      color: #FFFFFF;
+      padding: 8px 14px;
+      font-size: 8.2pt;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .identity-sub {
+      background: var(--mint-soft);
+      color: var(--mint-dark);
+      padding: 7px 14px;
+      font-size: 9pt;
+      font-weight: 700;
+      border-bottom: 1px solid var(--mint-border);
+    }
+
+    table.clean-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 8.9pt;
+    }
+
+    table.clean-table th {
+      background: var(--slate-100);
+      color: var(--slate-700);
+      text-align: left;
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--slate-200);
+      font-size: 7.8pt;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    table.clean-table td {
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--slate-200);
+      vertical-align: top;
+    }
+
+    table.clean-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .rundown-box {
+      border: 1px solid var(--slate-200);
+      border-radius: 10px;
+      overflow: hidden;
+      margin-top: 14px;
+    }
+
+    .rundown-title {
+      background: var(--slate-100);
+      padding: 7px 12px;
+      font-size: 8pt;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--slate-700);
+      border-bottom: 1px solid var(--slate-200);
+    }
+
+    .cover-footer {
+      border-top: 1px solid var(--slate-200);
+      padding-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 8pt;
+      color: var(--slate-500);
+    }
+
+    /* ================= SECTIONS ================= */
+    .section-block {
+      margin-bottom: 14px;
+    }
+
+    .speaker-banner {
+      background: linear-gradient(90deg, #E8F8F2 0%, #F8FAFC 100%);
+      border: 1px solid var(--mint-border);
+      border-left: 5px solid var(--mint);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin: 14px 0 10px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+
+    .speaker-kicker {
+      font-size: 7.5pt;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--mint-dark);
+    }
+
+    .speaker-heading {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 13pt;
+      font-weight: 800;
+      color: var(--slate-900);
+      margin: 1px 0 0 0;
+    }
+
+    .speaker-badge {
+      text-align: right;
+      background: #FFFFFF;
+      border: 1px solid var(--mint-border);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 8pt;
+      white-space: nowrap;
+    }
+
+    .speaker-badge strong {
+      display: block;
+      color: var(--slate-900);
+      font-size: 8.6pt;
+    }
+
+    .speaker-badge span {
+      color: var(--mint-dark);
+      font-weight: 600;
+    }
+
+    .script-card {
+      border: 1px solid var(--slate-200);
+      border-radius: 10px;
+      padding: 10px 13px;
+      margin-bottom: 10px;
+      background: #FFFFFF;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .cue-pill {
+      display: inline-block;
+      background: var(--amber-soft);
+      border: 1px solid var(--amber-border);
+      color: var(--amber-dark);
+      font-size: 7.8pt;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin-bottom: 6px;
+    }
+
+    .script-text {
+      margin: 0;
+      font-size: 9.4pt;
+      color: var(--slate-800);
+      line-height: 1.56;
+    }
+
+    .script-text + .script-text {
+      margin-top: 6px;
+    }
+
+    .script-list {
+      margin: 6px 0 4px 0;
+      padding-left: 18px;
+      font-size: 9.3pt;
+      color: var(--slate-800);
+    }
+
+    .script-list li {
+      margin-bottom: 4px;
+    }
+
+    /* ================= QA BOX ================= */
+    .qa-card {
+      border: 1px solid var(--sky-border);
+      background: var(--sky-soft);
+      border-radius: 10px;
+      padding: 9px 13px;
+      margin-bottom: 8px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .qa-q {
+      font-weight: 700;
+      color: var(--sky-dark);
+      font-size: 9.3pt;
+      margin: 0 0 3px 0;
+    }
+
+    .qa-a {
+      margin: 0;
+      font-size: 9pt;
+      color: var(--slate-800);
+      line-height: 1.48;
+    }
+
+    .tips-box {
+      border: 1px solid var(--mint-border);
+      background: var(--mint-soft);
+      border-radius: 10px;
+      padding: 10px 13px;
+      margin-top: 12px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .tips-title {
+      font-size: 8.2pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--mint-dark);
+      margin-bottom: 4px;
+    }
+
+    .tips-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 8.8pt;
+      color: var(--slate-800);
+    }
+
+    .tips-list li {
+      margin-bottom: 2px;
+    }
+
+    .closing-stamp {
+      margin-top: 14px;
+      padding-top: 8px;
+      border-top: 1.5px solid var(--slate-200);
+      display: flex;
+      justify-content: space-between;
+      font-size: 7.8pt;
+      color: var(--slate-500);
+    }
+
+    .page-break {
+      page-break-before: always;
+      break-before: page;
+    }
+
+    @page {
+      size: A4 portrait;
+      margin: 12mm 13mm 14mm 13mm;
+      @bottom-left {
+        content: "KELOLAKOSTT v1.0 — Naskah Presentasi (Kelompok 5 FEB UMS)";
+        font-family: "Inter", sans-serif;
+        font-size: 7.5pt;
+        color: #64748B;
+      }
+      @bottom-right {
+        content: "Halaman " counter(page) " dari " counter(pages);
+        font-family: "JetBrains Mono", monospace;
+        font-size: 7.5pt;
+        color: #64748B;
+      }
+    }
+
+    @page :first {
+      margin: 10mm 12mm;
+      @bottom-left { content: none; }
+      @bottom-right { content: none; }
+    }
+
+    @media print {
+      body { background: #FFFFFF; }
+      .doc-container {
+        max-width: none;
+        margin: 0;
+        padding: 0;
+        box-shadow: none;
+      }
+      .cover-page {
+        min-height: 274mm;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="doc-container">
+
+    <!-- ==================== HALAMAN SAMPUL ==================== -->
+    <section class="cover-page">
+      <div>
+        <div class="cover-top">
+          <div class="brand-block">
+            <div class="brand-square">K</div>
+            <div>
+              <div class="brand-name">KELOLAKOSTT</div>
+              <div class="brand-tag">Smart Boarding House &amp; Financial Intelligence System</div>
+            </div>
+          </div>
+          <div class="version-pill mono">NASKAH PRESENTASI • v1.0</div>
+        </div>
+
+        <div style="margin-top: 22px;">
+          <div class="cover-eyebrow mono">Dokumen Panduan Presentasi &amp; Demo Aplikasi</div>
+          <h1 class="cover-title">Naskah Presentasi Lengkap Aplikasi KELOLAKOSTT</h1>
+          <p class="cover-subtitle">Sistem Informasi Manajemen Operasional &amp; Akuntansi Akrual Rumah Kos</p>
+
+          <div class="cover-meta-strip">
+            <div class="meta-card">
+              <div class="meta-label mono">Estimasi Durasi</div>
+              <div class="meta-value">12 – 15 Menit</div>
+            </div>
+            <div class="meta-card">
+              <div class="meta-label mono">Jumlah Pembicara</div>
+              <div class="meta-value">4 Anggota (Dibagi Rata)</div>
+            </div>
+            <div class="meta-card">
+              <div class="meta-label mono">Standar Akuntansi</div>
+              <div class="meta-value">14 CoA Akrual (Selisih Rp 0)</div>
+            </div>
+          </div>
+
+          <div class="identity-card">
+            <div class="identity-head mono">Tim Pengembang &amp; Penyaji Presentasi</div>
+            <div class="identity-sub">Kelompok 5 — Fakultas Ekonomi dan Bisnis, Universitas Muhammadiyah Surakarta (PKSB)</div>
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th style="width: 7%;">No</th>
+                  <th style="width: 22%;">NIM</th>
+                  <th>Nama Lengkap</th>
+                  <th style="width: 20%;">Alokasi Peran</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono">1</td>
+                  <td class="mono"><strong>B200260249</strong></td>
+                  <td><strong>ANNISA RAMADHANI ADRI</strong></td>
+                  <td>Bagian 1 (±3 mnt)</td>
+                </tr>
+                <tr>
+                  <td class="mono">2</td>
+                  <td class="mono"><strong>B200260257</strong></td>
+                  <td><strong>FATH AHMADINAWAN</strong></td>
+                  <td>Bagian 2 (±4 mnt)</td>
+                </tr>
+                <tr>
+                  <td class="mono">3</td>
+                  <td class="mono"><strong>B200260254</strong></td>
+                  <td><strong>NESYA LUTHFI IGNACIA PUTRI HANAFI</strong></td>
+                  <td>Bagian 3 (±4 mnt)</td>
+                </tr>
+                <tr>
+                  <td class="mono">4</td>
+                  <td class="mono"><strong>B200260253</strong></td>
+                  <td><strong>ZALFA FADILA FATIN</strong></td>
+                  <td>Bagian 4 (±3 mnt)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="rundown-box">
+            <div class="rundown-title mono">RUNDOWN ALUR PRESENTASI &amp; DEMO LANGSUNG</div>
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th style="width: 14%;">Bagian</th>
+                  <th style="width: 14%;">Durasi</th>
+                  <th style="width: 24%;">Pembicara</th>
+                  <th>Fokus Materi &amp; Demo</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Bagian 1</strong></td>
+                  <td class="mono">±3 menit</td>
+                  <td>Annisa Ramadhani Adri</td>
+                  <td>Salam, perkenalan tim, 3 jebakan finansial pemilik kos</td>
+                </tr>
+                <tr>
+                  <td><strong>Bagian 2</strong></td>
+                  <td class="mono">±4 menit</td>
+                  <td>Fath Ahmadinawan</td>
+                  <td>Landing Page, 14 CoA, profil &amp; kamar dinamis, check-in akrual, denda/WA, kuitansi</td>
+                </tr>
+                <tr>
+                  <td><strong>Bagian 3</strong></td>
+                  <td class="mono">±4 menit</td>
+                  <td>Nesya Luthfi Ignacia P. H.</td>
+                  <td>Checkout &amp; deposit, beban, Jembatan Akrual vs Kas, 5 Kantong Kas &amp; Prive</td>
+                </tr>
+                <tr>
+                  <td><strong>Bagian 4</strong></td>
+                  <td class="mono">±3 menit</td>
+                  <td>Zalfa Fadila Fatin</td>
+                  <td>KOST-Index, Lab Simulator What-If, Tutup Buku Bulanan, kesimpulan &amp; Q&amp;A</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="cover-footer mono">
+        <span>KELOLAKOSTT v1.0 • Standalone Client-Side Web Application</span>
+        <span>FEB Universitas Muhammadiyah Surakarta</span>
+      </div>
+    </section>
+
+    <!-- ==================== BAGIAN 1 ==================== -->
+    <section class="section-block">
+      <div class="speaker-banner">
+        <div>
+          <div class="speaker-kicker mono">Bagian 1 • Pembukaan &amp; Latar Belakang Masalah</div>
+          <h2 class="speaker-heading">Mengapa Pemilik Kos Membutuhkan Akuntansi Akrual?</h2>
+        </div>
+        <div class="speaker-badge">
+          <strong>Annisa Ramadhani Adri</strong>
+          <span class="mono">B200260249 • ±3 Menit</span>
+        </div>
+      </div>
+
+      <div class="script-card">
+        <div class="cue-pill">▶ CUE DEMO: Tampilkan Halaman Sampul / Slide Judul Presentasi</div>
+        <p class="script-text">
+          “Assalamu’alaikum warahmatullahi wabarakatuh. Selamat pagi/siang kepada Bapak/Ibu Dosen penguji dan teman-teman sekalian.
+        </p>
+        <p class="script-text">
+          Kami dari <strong>Kelompok 5</strong>, Program Studi Akuntansi, Fakultas Ekonomi dan Bisnis Universitas Muhammadiyah Surakarta. Izinkan saya memperkenalkan tim kami: saya <strong>Annisa Ramadhani Adri</strong>, bersama rekan saya <strong>Fath Ahmadinawan</strong>, <strong>Nesya Luthfi Ignacia Putri Hanafi</strong>, dan <strong>Zalfa Fadila Fatin</strong>.
+        </p>
+        <p class="script-text">
+          Hari ini kami mempresentasikan karya perangkat lunak kami, yaitu <strong>KELOLAKOSTT v1.0</strong> — Sistem Informasi Manajemen Operasional dan Akuntansi Akrual Rumah Kos.”
+        </p>
+      </div>
+
+      <div class="script-card">
+        <div class="cue-pill">▶ CUE DEMO: Pindah ke Section “3 Jebakan Finansial Pemilik Kos” di Landing Page</div>
+        <p class="script-text">
+          “Mengapa kami membangun KELOLAKOSTT? Karena banyak pemilik kos masih mengelola bisnisnya hanya mengandalkan catatan kas masuk-keluar sederhana. Akibatnya, ada <strong>3 jebakan finansial</strong> yang sering terjadi:
+        </p>
+        <ol class="script-list">
+          <li><strong>Pertama, ilusi kas sewa tahunan dan deposit.</strong> Ketika penghuni membayar sewa 12 bulan di muka atau menitipkan deposit Rp 500.000–Rp 700.000, uangnya langsung dianggap laba bulan ini dan terpakai untuk keperluan pribadi. Padahal secara akuntansi, uang tersebut adalah <strong>kewajiban (liabilitas)</strong>.</li>
+          <li><strong>Kedua, kamar ‘vampir’ biaya perbaikan.</strong> Secara total laba terlihat aman, padahal ada satu kamar yang biaya servis AC dan perbaikannya menyedot sebagian besar pendapatan sewanya sendiri.</li>
+          <li><strong>Ketiga, keputusan tarif dan renovasi tanpa hitungan.</strong> Pemilik menaikkan tarif atau merenovasi kamar ke tipe VIP tanpa mengetahui berapa lama modal kembali (<em>Payback Period</em>) dan berapa batas minimum kamar terisi agar tidak rugi (<em>Break-Even Occupancy</em>).</li>
+        </ol>
+        <p class="script-text">
+          Untuk menjawab ketiga masalah itulah kami merancang <strong>KELOLAKOSTT</strong>. Penjelasan arsitektur dan demo operasional bagian pertama akan dilanjutkan oleh Fath.”
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================== BAGIAN 2 ==================== -->
+    <section class="section-block">
+      <div class="speaker-banner">
+        <div>
+          <div class="speaker-kicker mono">Bagian 2 • Arsitektur 14 CoA &amp; Operasional Harian</div>
+          <h2 class="speaker-heading">Beranda, Manajemen Kamar, Check-In Akrual, Denda &amp; Kuitansi</h2>
+        </div>
+        <div class="speaker-badge">
+          <strong>Fath Ahmadinawan</strong>
+          <span class="mono">B200260257 • ±4 Menit</span>
+        </div>
+      </div>
+
+      <div class="script-card">
+        <div class="cue-pill">▶ CUE DEMO: Landing Page — klik tombol “Aktual”, “+Sewa 12 Bln”, dan “Tutup Buku”</div>
+        <p class="script-text">
+          “Terima kasih, Annisa. Bapak/Ibu, ini adalah <strong>Beranda (Landing Page) KELOLAKOSTT</strong>. Di sisi kanan terdapat pratinjau neraca hidup. Ketika kita simulasi menerima sewa 12 bulan di muka, saldo Kas memang bertambah, tetapi status <strong>Neraca tetap seimbang dengan selisih Rp 0</strong> karena selisihnya langsung terkunci di akun kewajiban. Di bagian bawah juga tersedia <strong>Mini-Simulator Anti-Boncos</strong> yang bisa digeser langsung untuk melihat titik impas usaha kos.
+        </p>
+        <p class="script-text">
+          Aplikasi ini berjalan <strong>100% mandiri (standalone client-side)</strong> di browser menggunakan <code>localStorage</code> tanpa perlu server eksternal. Seluruh pencatatan mengacu ketat pada <strong>14 Chart of Accounts (CoA) standar</strong>, mulai dari <code>101 Kas</code> hingga <code>504 Beban Penyusutan Aset Kos</code>.”
+        </p>
+      </div>
+
+      <div class="script-card">
+        <div class="cue-pill">▶ CUE DEMO: Klik “Buka Demo Aplikasi” → tunjukkan “Isi Data Dummy 10 Kamar”, “Atur Profil Kos”, &amp; tab “Operasional &amp; Kamar”</div>
+        <p class="script-text">
+          “Sekarang kita masuk ke aplikasi utama yang memiliki 4 tab: <strong>Dashboard &amp; KOST-Index</strong>, <strong>Operasional &amp; Kamar</strong>, <strong>Pusat Akuntansi</strong>, dan <strong>Lab Simulator What-If</strong>.
+        </p>
+        <p class="script-text">
+          Di header atas, pemilik dapat mengklik <strong>Atur Profil Kos</strong> untuk mengubah nama properti, nama pemilik, alamat, dan nomor WhatsApp — identitas ini otomatis tercetak di kuitansi, berita acara, laporan PDF, dan pesan WA.
+        </p>
+        <p class="script-text">
+          Pada tab <strong>Operasional &amp; Kamar</strong>, pemilik dapat menambah unit kamar satuan maupun massal (<strong>Batch</strong>), misalnya langsung membuat kamar <code>B-01</code> sampai <code>B-05</code>. Setiap kamar dilengkapi perlindungan kontrak akrual: jika tarif standar dinaikkan pada kamar yang penghuninya sudah bayar di muka, sistem <strong>mengunci tarif kontrak aktif</strong> agar amortisasi Akun <code>202</code> tetap seimbang tepat nol.”
+        </p>
+      </div>
+
+      <div class="script-card">
+        <div class="cue-pill">▶ CUE DEMO: Check-In multi-bulan → “Atur Kebijakan Denda”, “Aging Piutang”, “Pengingat WA”, &amp; “Catat Bayar”</div>
+        <p class="script-text">
+          “Saat penghuni baru <strong>Check-In</strong>, sistem otomatis memisahkan jurnal:
+        </p>
+        <ul class="script-list">
+          <li><strong>Uang Deposit</strong> dicatat sebagai titipan: <code>Debit 101 Kas</code> / <code>Kredit 201 Utang Deposit Penghuni</code> (bukan pendapatan).</li>
+          <li><strong>Sewa 1 Bulan</strong> langsung diakui ke <code>401 Pendapatan Sewa Kamar</code>.</li>
+          <li><strong>Sewa 3/6/12 Bulan di muka</strong> ditangguhkan terlebih dahulu ke <code>202 Pendapatan Sewa Diterima di Muka</code>.</li>
+        </ul>
+        <p class="script-text">
+          Untuk penagihan, pemilik bisa mengatur <strong>Kebijakan Denda Fleksibel</strong>: masa tenggang (<em>Grace Period</em>, default 3 hari), denda harian (<code>Rp 15.000</code>), dan batas maksimal denda (<code>20%</code> dari sewa). Sistem mengelompokkan tunggakan pada widget <strong>Aging Piutang</strong> (<code>1–7</code>, <code>8–30</code>, dan <code>&gt;30 hari</code>) serta menyediakan tombol <strong>Akui Denda</strong> (<code>Debit 102 Piutang</code> / <code>Kredit 402 Pendapatan Denda</code>).
+        </p>
+        <p class="script-text">
+          Ketika menagih, pemilik cukup klik <strong>Pengingat WA</strong> dan memilih <strong>3 tingkat pesan otomatis</strong>: Level 1 Ramah, Level 2 Teguran Jatuh Tempo, atau Level 3 Peringatan Terakhir. Dan saat penghuni membayar via <strong>Catat Bayar</strong>, sistem memposting jurnal sekaligus menerbitkan <strong>Kuitansi Digital</strong> bernomor <code>KWT-YYYYMM-XXXX</code> lengkap dengan stempel <strong>LUNAS</strong>, yang bisa dicetak PDF atau disalin ke WhatsApp. Selanjutnya, proses checkout, laporan keuangan, dan pemisahan kantong kas akan dijelaskan oleh Nesya.”
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================== BAGIAN 3 ==================== -->
+    <section class="section-block page-break">
+      <div class="speaker-banner">
+        <div>
+          <div class="speaker-kicker mono">Bagian 3 • Checkout Deposit, Laporan Keuangan &amp; Kantong Kas</div>
+          <h2 class="speaker-heading">Rekonsiliasi Deposit, Jembatan Akrual vs Kas, &amp; 5 Kantong Kas Aman</h2>
+        </div>
+        <div class="speaker-badge">
+          <strong>Nesya Luthfi Ignacia P. H.</strong>
+          <span class="mono">B200260254 • ±4 Menit</span>
+        </div>
+      </div>
+
+      <div class="script-card">
+        <div class="cue-pill">▶ CUE DEMO: Klik “Checkout” pada salah satu kamar terisi → tunjukkan pratinjau jurnal &amp; “Berita Acara PDF”</div>
+        <p class="script-text">
+          “Terima kasih, Fath. Ketika masa sewa penghuni berakhir, pemilik cukup klik tombol <strong>Checkout</strong>. Di modal <strong>Rekonsiliasi Deposit</strong>, pemilik dapat memasukkan potongan kerusakan atau kebersihan (misalnya cuci AC <code>Rp 75.000</code>), melampirkan <strong>link foto bukti kerusakan</strong> tanpa membebani penyimpanan browser, dan sistem otomatis menetapkan tenggat transfer pengembalian sisa deposit H+3.
+        </p>
+        <p class="script-text">
+          Di balik layar, sistem memposting <strong>jurnal majemuk</strong> yang langsung seimbang: <code>Debit 201 Utang Deposit</code> untuk menutup penuh kewajiban deposit, <code>Kredit 402 Pendapatan Denda &amp; Utilitas</code> sebesar potongan kerusakan, dan <code>Kredit 101 Kas</code> sebesar sisa yang dikembalikan. Jika potongan melebihi deposit, selisihnya otomatis menjadi <code>Debit 101 Kas</code> (tambahan bayar). Setelah itu, pemilik dapat mencetak <strong>Berita Acara Serah Terima (PDF)</strong> untuk ditandatangani kedua belah pihak.”
+        </p>
+      </div>
+
+      <div class="script-card">
+        <div class="cue-pill">▶ CUE DEMO: Form “Pengeluaran &amp; Fair Bill Split” → tab “Pusat Akuntansi” (Laba Rugi, Jembatan Akrual vs Kas, Arus Kas, Neraca)</div>
+        <p class="script-text">
+          “Untuk pengeluaran rutin, kategori <code>501 Utilitas</code> dilengkapi <strong>Fair Bill Split</strong> yang membagi rata biaya listrik/air/WiFi ke seluruh penghuni aktif, sedangkan <code>502 Maintenance</code> bisa diikat ke nomor kamar tertentu untuk mendeteksi kamar yang boros perbaikan.
+        </p>
+        <p class="script-text">
+          Seluruh transaksi tersebut bermuara ke tab <strong>Pusat Akuntansi</strong>, yang menyajikan <strong>5 laporan saling terhubung</strong>: Jurnal &amp; Buku Besar, Laba Rugi, <strong>Jembatan Akrual vs Kas</strong>, Arus Kas, dan Neraca — lengkap dengan tombol <strong>Ekspor Excel (.csv)</strong> dan <strong>Cetak / Simpan PDF</strong>.
+        </p>
+        <p class="script-text">
+          Fitur kunci di sini adalah <strong>Jembatan Akrual vs Kas</strong>, yang menjelaskan dengan bahasa sederhana mengapa <em>Laba di catatan</em> berbeda dengan <em>Uang tunai di tangan</em>: mulai dari Laba Bersih Akrual, ditambah penyusutan non-kas (<code>504</code>), disesuaikan perubahan sewa di muka (<code>202</code>), deposit (<code>201</code>), dan piutang (<code>102</code>), hingga hasilnya <strong>cocok 100% (selisih Rp 0)</strong> dengan mutasi Kas Operasi Akun <code>101</code>.”
+        </p>
+      </div>
+
+      <div class="script-card">
+        <div class="cue-pill">▶ CUE DEMO: Tab “Dashboard &amp; KOST-Index” → “Portofolio Alokasi Kas Aman” &amp; modal “Catat Tarik Prive”</div>
+        <p class="script-text">
+          “Agar pemilik kos tidak salah mengambil uang, <strong>Dashboard</strong> menampilkan <strong>5 Kantong Kas Aman</strong> yang memecah total saldo Akun <code>101</code> menjadi:
+        </p>
+        <ol class="script-list">
+          <li><strong>P1 — Dana Titipan Deposit (<code>201</code>):</strong> wajib dikunci 100%, milik penghuni.</li>
+          <li><strong>P2 — Cadangan Sewa Dibayar di Muka (<code>202</code>):</strong> untuk operasional bulan mendatang.</li>
+          <li><strong>P3 — Cadangan Perawatan Fasilitas:</strong> Akumulasi Penyusutan (<code>104</code>) ditambah persentase perawatan (default <code>5%</code>).</li>
+          <li><strong>P4 — Cadangan Pajak Usaha:</strong> default <code>0,5%</code> dari pendapatan sewa diakui.</li>
+          <li><strong>P5 — Kas Bebas Aman (<em>Safe-to-Spend</em>):</strong> satu-satunya porsi yang benar-benar aman ditarik pemilik.</li>
+        </ol>
+        <p class="script-text">
+          Jika pemilik ingin mengambil uang pribadi, gunakan tombol <strong>Catat Tarik Prive</strong> (<code>Debit 302 Prive</code> / <code>Kredit 101 Kas</code>). Bila penarikan melebihi Kantong 5, sistem memunculkan peringatan merah dan meminta konfirmasi sadar. Bagian analitik, simulator, dan tutup buku akan ditutup oleh Zalfa.”
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================== BAGIAN 4 ==================== -->
+    <section class="section-block">
+      <div class="speaker-banner">
+        <div>
+          <div class="speaker-kicker mono">Bagian 4 • Analitik, Simulasi Bisnis, Tutup Buku &amp; Penutup</div>
+          <h2 class="speaker-heading">KOST-Index, Lab Simulator What-If, &amp; Adjusting Entries</h2>
+        </div>
+        <div class="speaker-badge">
+          <strong>Zalfa Fadila Fatin</strong>
+          <span class="mono">B200260253 • ±3 Menit</span>
+        </div>
+      </div>
+
+      <div class="script-card">
+        <div class="cue-pill">▶ CUE DEMO: Panel “KOST-Index” &amp; “Owner Decision Center” → pindah ke tab “Lab Simulator What-If”</div>
+        <p class="script-text">
+          “Terima kasih, Nesya. Untuk membantu pemilik memantau performa tanpa harus menghafal rumus rasio, KELOLAKOSTT menyediakan <strong>KOST-Index</strong> (skor kesehatan 0–100) yang transparan dari 4 bobot: <strong>Okupansi Kamar (30%)</strong>, <strong>Ketepatan Bayar (25%)</strong>, <strong>Efisiensi Operasional (25%)</strong>, dan <strong>Rasio Maintenance (20%)</strong>. Di sebelahnya, <strong>Owner Decision Center</strong> otomatis memberikan rekomendasi tindakan nyata berdasarkan kondisi kos saat ini.
+        </p>
+        <p class="script-text">
+          Selanjutnya, di tab <strong>Lab Simulator What-If</strong>, pemilik dapat menguji 3 skenario keputusan bisnis secara <strong>read-only</strong> tanpa mengubah jurnal asli: (1) <em>Elastisitas Tarif &amp; Break-Even Occupancy</em>, (2) <em>Capital Budgeting Upgrade Kamar VIP/AC</em> (menghitung <strong>Payback Period</strong> dan <strong>ROI Tahunan</strong>), serta (3) <em>Stress-Test Arus Kas 6 Bulan &amp; Cash Runway</em>. Dengan simulator ini, pemilik bisa memastikan rencana renovasi benar-benar menguntungkan sebelum mengeluarkan uang.”
+        </p>
+      </div>
+
+      <div class="script-card">
+        <div class="cue-pill">▶ CUE DEMO: Tab “Pusat Akuntansi” → klik “Proses Tutup Buku &amp; Amortisasi Bulanan”</div>
+        <p class="script-text">
+          “Terakhir, setiap akhir bulan pemilik cukup menekan satu tombol <strong>Proses Tutup Buku &amp; Amortisasi Bulanan</strong>. Secara otomatis sistem membuat dua <strong>jurnal penyesuaian non-kas</strong>:
+        </p>
+        <ul class="script-list">
+          <li>Mengakui 1 bulan sewa dari penghuni multi-bulan: <code>Debit 202</code> / <code>Kredit 401</code>.</li>
+          <li>Mencatat beban penyusutan bangunan &amp; furnitur: <code>Debit 504</code> / <code>Kredit 104</code>.</li>
+        </ul>
+        <p class="script-text">
+          Saldo Kas tidak berubah, Laba Bersih Akrual menjadi akurat, dan Neraca tetap <strong>Seimbang (Selisih Rp 0)</strong>. Sebagai kesimpulan, <strong>KELOLAKOSTT v1.0</strong> menjembatani kesederhanaan operasional harian pemilik kos dengan ketelitian akuntansi akrual 14 CoA dan simulasi bisnis dalam satu aplikasi web mandiri yang siap digunakan.
+        </p>
+        <p class="script-text">
+          Sekian presentasi dari Kelompok 5. Kami juga telah menyiapkan <strong>Buku Panduan Penggunaan &amp; Arsitektur Akuntansi (PDF)</strong> lengkap sebagai dokumentasi resmi. Kami membuka sesi tanya jawab. Wassalamu’alaikum warahmatullahi wabarakatuh.”
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================== LAMPIRAN Q&A ==================== -->
+    <section class="section-block page-break">
+      <div class="speaker-banner">
+        <div>
+          <div class="speaker-kicker mono">Lampiran Persiapan • Sesi Tanya Jawab (Q&amp;A)</div>
+          <h2 class="speaker-heading">Daftar Pertanyaan Kritis Dosen Penguji &amp; Jawaban Singkat</h2>
+        </div>
+        <div class="speaker-badge">
+          <strong>Semua Anggota</strong>
+          <span class="mono">Cheat Sheet Q&amp;A</span>
+        </div>
+      </div>
+
+      <div class="qa-card">
+        <p class="qa-q">1. Mengapa sewa 12 bulan di muka tidak langsung diakui ke <code>401 Pendapatan Sewa Kamar</code>?</p>
+        <p class="qa-a">Karena menurut prinsip pengakuan pendapatan berbasis akrual, jasa tempat tinggal belum diberikan sepenuhnya. Kas diterima dulu (<code>Debit 101</code>), kewajibannya ditampung di <code>202 Pendapatan Sewa Diterima di Muka</code>, lalu diamortisasi bertahap tiap bulan saat Tutup Buku (<code>Debit 202</code> / <code>Kredit 401</code>).</p>
+      </div>
+
+      <div class="qa-card">
+        <p class="qa-q">2. Mengapa potongan kerusakan saat checkout masuk ke <code>402</code> dan bukan akun baru?</p>
+        <p class="qa-a">Sistem mengacu ketat pada standar 14 CoA yang sudah didefinisikan, sehingga denda keterlambatan maupun pemulihan kerusakan kamar dikelompokkan konsisten ke <code>402 Pendapatan Denda &amp; Utilitas</code>.</p>
+      </div>
+
+      <div class="qa-card">
+        <p class="qa-q">3. Apa bedanya <code>302 Prive</code> dengan beban operasional (<code>501–503</code>)?</p>
+        <p class="qa-a">Beban operasional mengurangi Laba Bersih di Laporan Laba Rugi karena dikeluarkan untuk menjalankan kos, sedangkan <code>302 Prive</code> adalah penarikan pribadi pemilik yang hanya mengurangi <strong>Ekuitas</strong> di Laporan Perubahan Ekuitas dan Neraca.</p>
+      </div>
+
+      <div class="qa-card">
+        <p class="qa-q">4. Apakah mengubah harga kamar di tengah kontrak merusak saldo Akun <code>202</code>?</p>
+        <p class="qa-a">Tidak. Sistem memisahkan <code>baseRent</code> (tarif standar baru untuk penghuni berikutnya) dan <code>contractMonthlyRate</code> (tarif kontrak aktif). Untuk penghuni yang sudah bayar di muka (memiliki saldo di <code>202</code>), opsi upgrade tengah kontrak otomatis dikunci agar amortisasi habis tepat <code>Rp 0</code>.</p>
+      </div>
+
+      <div class="qa-card">
+        <p class="qa-q">5. Mengapa aplikasi ini menggunakan <code>localStorage</code> dan bukan database server?</p>
+        <p class="qa-a">Agar aplikasi dapat berjalan 100% mandiri (<em>standalone client-side</em>), cepat saat didemonstrasikan tanpa risiko server mati, serta mudah di-deploy ke layanan hosting statis seperti Netlify tanpa biaya backend. Data tetap persisten di browser perangkat pengguna dan dapat direset kapan saja lewat tombol <em>Isi Data Dummy 10 Kamar</em>.</p>
+      </div>
+
+      <div class="tips-box">
+        <div class="tips-title mono">Checklist Teknis Sebelum Presentasi Dimulai</div>
+        <ul class="tips-list">
+          <li>Buka aplikasi KELOLAKOSTT di browser layar penuh (<code>F11</code>) dan pastikan sudah klik <strong>Isi Data Dummy 10 Kamar</strong> agar data awal bersih dan seimbang.</li>
+          <li>Siapkan 1 tab cadangan berisi file <code>PANDUAN_PENGGUNA_KELOLAKOSTT.pdf</code> jika dosen ingin melihat detail 14 CoA atau contoh jurnal tertulis.</li>
+          <li>Atur resolusi layar <code>1366×768</code> atau zoom browser <code>90–100%</code> agar kartu KPI, tabel, dan grafik simulator tampil utuh tanpa terpotong.</li>
+          <li>Bagi transisi antar pembicara secara mulus: sebut nama rekan berikutnya di kalimat terakhir setiap bagian.</li>
+        </ul>
+      </div>
+
+      <div class="closing-stamp mono">
+        <span>✓ KELOLAKOSTT v1.0 • Kelompok 5 — FEB Universitas Muhammadiyah Surakarta</span>
+        <span>Naskah Presentasi Resmi</span>
+      </div>
+    </section>
+
+  </main>
+</body>
+</html>

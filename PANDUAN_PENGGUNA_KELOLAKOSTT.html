@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BUKU PANDUAN PENGGUNAAN &amp; ARSITEKTUR AKUNTANSI APLIKASI KELOLAKOSTT v1.0</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --mint: #00AB6B;
+      --mint-dark: #008754;
+      --mint-soft: #E8F8F2;
+      --mint-border: #B8EAD6;
+      --sky-soft: #F0F9FF;
+      --sky-border: #BAE6FD;
+      --sky-dark: #0369A1;
+      --slate-900: #0F172A;
+      --slate-800: #1E293B;
+      --slate-600: #475569;
+      --slate-500: #64748B;
+      --slate-200: #E2E8F0;
+      --slate-100: #F1F5F9;
+      --slate-50: #F8FAFC;
+      --amber-soft: #FFFBEB;
+      --amber-border: #FDE68A;
+      --amber-dark: #92400E;
+      --rose-soft: #FFF1F2;
+      --rose-border: #FECDD3;
+      --rose-dark: #BE123C;
+    }
+
+    @page {
+      size: A4 portrait;
+      margin: 14mm 15mm 17mm 15mm;
+      @bottom-left {
+        content: "KELOLAKOSTT v1.0 — Panduan Pengguna & Arsitektur Akuntansi (Kelompok 5 FEB UMS)";
+        font-family: "Inter", "Segoe UI", sans-serif;
+        font-size: 8pt;
+        color: #64748B;
+      }
+      @bottom-right {
+        content: "Halaman " counter(page) " dari " counter(pages);
+        font-family: "JetBrains Mono", Consolas, monospace;
+        font-size: 8pt;
+        color: #64748B;
+      }
+    }
+
+    @page :first {
+      @bottom-left { content: normal; }
+      @bottom-right { content: normal; }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      color: var(--slate-800);
+      background: var(--slate-50);
+      line-height: 1.56;
+      font-size: 10pt;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    h1, h2, h3, h4 {
+      font-family: "Plus Jakarta Sans", "Segoe UI", sans-serif;
+      color: var(--slate-900);
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+
+    p {
+      margin: 0 0 8px 0;
+    }
+
+    .mono {
+      font-family: "JetBrains Mono", Consolas, "Courier New", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    code {
+      font-family: "JetBrains Mono", Consolas, monospace;
+      background: var(--slate-100);
+      border: 1px solid var(--slate-200);
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-size: 8.6pt;
+      color: var(--slate-900);
+    }
+
+    .ui-btn {
+      display: inline-block;
+      font-family: "Inter", "Segoe UI", sans-serif;
+      font-weight: 700;
+      font-size: 8.6pt;
+      background: var(--mint-soft);
+      color: var(--mint-dark);
+      border: 1px solid var(--mint-border);
+      padding: 0 6px;
+      border-radius: 5px;
+    }
+
+    /* ================= FLOATING PRINT BUTTON (SCREEN ONLY) ================= */
+    .floating-print-bar {
+      position: fixed;
+      top: 16px;
+      right: 20px;
+      z-index: 999;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid var(--slate-200);
+      padding: 8px 12px;
+      border-radius: 14px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+      backdrop-filter: blur(8px);
+    }
+
+    .btn-print {
+      appearance: none;
+      border: none;
+      background: var(--mint);
+      color: #FFFFFF;
+      font-family: "Inter", "Segoe UI", sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 9px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: background 0.18s ease, transform 0.12s ease;
+    }
+
+    .btn-print:hover {
+      background: var(--mint-dark);
+    }
+
+    .btn-print:active {
+      transform: scale(0.97);
+    }
+
+    .print-hint {
+      font-size: 11px;
+      color: var(--slate-500);
+      max-width: 195px;
+      line-height: 1.32;
+    }
+
+    /* ================= DOCUMENT CONTAINER ================= */
+    .doc-container {
+      max-width: 210mm;
+      margin: 26px auto 46px auto;
+      background: #FFFFFF;
+      border: 1px solid var(--slate-200);
+      border-radius: 16px;
+      padding: 16mm 16mm;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+    }
+
+    /* ================= COVER PAGE ================= */
+    .cover-page {
+      min-height: 254mm;
+      border: 2px solid var(--slate-900);
+      border-radius: 14px;
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      page-break-after: always;
+      break-after: page;
+      background: linear-gradient(180deg, #ECFDF5 0%, #FFFFFF 34%, #FFFFFF 100%);
+    }
+
+    .cover-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1.5px solid var(--slate-900);
+      padding-bottom: 14px;
+    }
+
+    .brand-block {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-square {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      background: var(--mint);
+      color: #FFFFFF;
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-weight: 800;
+      font-size: 21pt;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-name {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 16pt;
+      font-weight: 800;
+      color: var(--slate-900);
+    }
+
+    .brand-tag {
+      font-size: 8.5pt;
+      font-weight: 700;
+      color: var(--mint-dark);
+    }
+
+    .version-pill {
+      background: var(--mint-soft);
+      border: 1.5px solid var(--mint);
+      color: var(--mint-dark);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 8.5pt;
+      font-weight: 700;
+    }
+
+    .cover-hero {
+      margin-top: 22px;
+    }
+
+    .cover-eyebrow {
+      font-size: 8.6pt;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--mint-dark);
+    }
+
+    .cover-title {
+      margin-top: 8px;
+      font-size: 22pt;
+      line-height: 1.2;
+      font-weight: 800;
+      color: var(--slate-900);
+    }
+
+    .cover-subtitle {
+      margin-top: 8px;
+      font-size: 12pt;
+      font-weight: 600;
+      color: var(--slate-600);
+    }
+
+    .cover-version-line {
+      margin-top: 8px;
+      display: inline-block;
+      background: var(--slate-100);
+      border: 1px solid var(--slate-200);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 8.6pt;
+      font-weight: 600;
+      color: var(--slate-800);
+    }
+
+    /* Official Author Table on Cover */
+    .author-box {
+      margin-top: 18px;
+      border: 1.5px solid var(--slate-900);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #FFFFFF;
+    }
+
+    .author-box-header {
+      background: var(--slate-900);
+      color: #FFFFFF;
+      padding: 8px 14px;
+      font-size: 8.6pt;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .author-sub {
+      background: var(--mint-soft);
+      border-bottom: 1px solid var(--mint-border);
+      padding: 7px 14px;
+      font-size: 9pt;
+      font-weight: 700;
+      color: var(--mint-dark);
+    }
+
+    table.author-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 9pt;
+    }
+
+    table.author-table th {
+      background: var(--slate-50);
+      color: var(--slate-600);
+      text-align: left;
+      padding: 6px 12px;
+      border-bottom: 1px solid var(--slate-200);
+      font-size: 8pt;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    table.author-table td {
+      padding: 6px 12px;
+      border-bottom: 1px solid var(--slate-100);
+      color: var(--slate-900);
+    }
+
+    table.author-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .cover-toc {
+      margin-top: 18px;
+      border-top: 1.5px solid var(--slate-900);
+      padding-top: 12px;
+    }
+
+    .toc-heading {
+      font-size: 8.4pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--slate-500);
+      margin-bottom: 8px;
+    }
+
+    .toc-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px 16px;
+      font-size: 8.6pt;
+      color: var(--slate-800);
+    }
+
+    .cover-footnote {
+      margin-top: 12px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 8pt;
+      color: var(--slate-500);
+    }
+
+    /* ================= CHAPTERS & DUAL-LAYER FEATURE CARDS ================= */
+    .chapter {
+      margin-top: 22px;
+    }
+
+    .chapter-banner {
+      border-left: 5px solid var(--mint);
+      background: var(--mint-soft);
+      border-radius: 0 12px 12px 0;
+      padding: 10px 15px;
+      margin-bottom: 10px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+
+    .chapter-num {
+      display: block;
+      font-size: 8.2pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--mint-dark);
+      margin-bottom: 2px;
+    }
+
+    .chapter-title {
+      font-size: 14pt;
+      font-weight: 800;
+      color: var(--slate-900);
+    }
+
+    .chapter-intro {
+      font-size: 9.5pt;
+      color: var(--slate-600);
+      margin-bottom: 10px;
+    }
+
+    .feature-box {
+      border: 1px solid var(--slate-200);
+      border-radius: 12px;
+      padding: 11px 14px;
+      margin-bottom: 10px;
+      background: #FFFFFF;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .feature-title {
+      font-size: 11pt;
+      font-weight: 800;
+      color: var(--slate-900);
+      padding-bottom: 7px;
+      border-bottom: 1px solid var(--slate-100);
+      margin-bottom: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .feature-badge {
+      font-size: 7.8pt;
+      font-weight: 700;
+      background: var(--slate-100);
+      color: var(--slate-600);
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .layer-heading {
+      font-size: 8.4pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--slate-500);
+      margin: 6px 0 4px 0;
+    }
+
+    ol.steps {
+      margin: 0 0 8px 0;
+      padding-left: 19px;
+      font-size: 9.3pt;
+      color: var(--slate-800);
+    }
+
+    ol.steps > li {
+      margin-bottom: 4px;
+    }
+
+    ul.sublist {
+      margin: 3px 0 3px 0;
+      padding-left: 17px;
+      font-size: 8.9pt;
+      color: var(--slate-600);
+    }
+
+    ul.sublist > li {
+      margin-bottom: 2px;
+    }
+
+    /* Layer 2: Di Balik Layar Akuntansi (Proses Jurnal & Akun) */
+    .accounting-box {
+      margin-top: 9px;
+      border: 1.5px solid var(--sky-border);
+      background: var(--sky-soft);
+      border-radius: 10px;
+      padding: 10px 13px;
+      font-size: 9pt;
+      color: var(--slate-800);
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .accounting-box-title {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 8.8pt;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--sky-dark);
+      margin-bottom: 5px;
+    }
+
+    table.journal-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 7px 0;
+      background: #FFFFFF;
+      border-radius: 6px;
+      overflow: hidden;
+      font-size: 8.6pt;
+    }
+
+    table.journal-table th {
+      background: #E0F2FE;
+      color: var(--slate-900);
+      padding: 5px 8px;
+      border: 1px solid var(--sky-border);
+      text-align: left;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 8pt;
+    }
+
+    table.journal-table td {
+      padding: 5px 8px;
+      border: 1px solid var(--sky-border);
+      color: var(--slate-800);
+    }
+
+    table.journal-table td.num,
+    table.journal-table th.num {
+      text-align: right;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      white-space: nowrap;
+    }
+
+    table.journal-table td.indent {
+      padding-left: 22px;
+      color: var(--slate-600);
+    }
+
+    .impact-line {
+      margin-top: 5px;
+      font-size: 8.7pt;
+      color: var(--slate-700);
+    }
+
+    /* Layer 3: Contoh Ilustrasi Angka */
+    .example-box {
+      margin-top: 8px;
+      border: 1px solid var(--mint-border);
+      background: var(--mint-soft);
+      border-radius: 9px;
+      padding: 9px 12px;
+      font-size: 8.9pt;
+      color: var(--slate-800);
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .example-box > strong.ex-title {
+      display: block;
+      color: var(--mint-dark);
+      font-size: 8.4pt;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 2px;
+    }
+
+    .warn-box {
+      margin-top: 8px;
+      border: 1px solid var(--amber-border);
+      background: var(--amber-soft);
+      border-radius: 9px;
+      padding: 9px 12px;
+      font-size: 8.9pt;
+      color: var(--slate-800);
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .warn-box > strong.w-title {
+      display: block;
+      color: var(--amber-dark);
+      margin-bottom: 2px;
+    }
+
+    /* Standard Reference Tables */
+    table.guide-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0;
+      font-size: 8.6pt;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    table.guide-table th {
+      background: var(--slate-100);
+      color: var(--slate-900);
+      font-weight: 700;
+      text-align: left;
+      padding: 6px 8px;
+      border: 1px solid var(--slate-200);
+    }
+
+    table.guide-table td {
+      padding: 5.5px 8px;
+      border: 1px solid var(--slate-200);
+      vertical-align: top;
+      color: var(--slate-800);
+    }
+
+    .cat-pill {
+      display: inline-block;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 7.5pt;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--slate-100);
+      color: var(--slate-700);
+    }
+
+    .cat-asset { background: #E0F2FE; color: #0369A1; }
+    .cat-liab { background: #FFF1F2; color: #BE123C; }
+    .cat-eq { background: #F3E8FF; color: #7E22CE; }
+    .cat-rev { background: #E8F8F2; color: #008754; }
+    .cat-exp { background: #FFFBEB; color: #B45309; }
+
+    .swatch {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    .closing-stamp {
+      margin-top: 8px;
+      border-top: 1.5px solid var(--slate-200);
+      padding-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 8.3pt;
+      color: var(--slate-500);
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    @media print {
+      body {
+        background: #FFFFFF !important;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      .doc-container {
+        max-width: none;
+        margin: 0;
+        padding: 0;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+      }
+
+      .cover-page {
+        min-height: 256mm;
+        border-radius: 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Tombol Mengambang Cetak / Simpan PDF (Otomatis Tersembunyi saat Dicetak) -->
+  <div class="floating-print-bar no-print">
+    <div class="print-hint">
+      Pilih tujuan <strong>Save as PDF</strong> &amp; centang <strong>Background graphics</strong>.
+    </div>
+    <button type="button" class="btn-print" onclick="window.print()">
+      🖨️ Simpan / Cetak PDF
+    </button>
+  </div>
+
+  <main class="doc-container">
+    <!-- ==================================================================
+         HALAMAN SAMPUL (COVER DOKUMEN RESMI)
+         ================================================================== -->
+    <section class="cover-page">
+      <div>
+        <div class="cover-top">
+          <div class="brand-block">
+            <div class="brand-square">K</div>
+            <div>
+              <div class="brand-name">KELOLAKOSTT</div>
+              <div class="brand-tag mono">Panduan Resmi Pengguna &amp; Arsitektur Akuntansi</div>
+            </div>
+          </div>
+          <div class="version-pill mono">VERSI v1.0</div>
+        </div>
+
+        <div class="cover-hero">
+          <div class="cover-eyebrow mono">DOKUMEN MANUAL OPERASIONAL &amp; AKUNTANSI AKRUAL</div>
+          <h1 class="cover-title">
+            BUKU PANDUAN PENGGUNAAN &amp; ARSITEKTUR AKUNTANSI APLIKASI KELOLAKOSTT
+          </h1>
+          <div class="cover-subtitle">
+            Sistem Informasi Manajemen Operasional &amp; Akuntansi Akrual Rumah Kos
+          </div>
+          <div class="cover-version-line mono">
+            Versi Aplikasi: v1.0 (Standalone Client-Side Web Application • Penyimpanan localStorage)
+          </div>
+
+          <!-- Tabel Resmi Identitas Penyusun -->
+          <div class="author-box">
+            <div class="author-box-header mono">BLOK IDENTITAS PENYUSUN &amp; TIM PENGEMBANG</div>
+            <div class="author-sub">
+              Kelompok 5 — Fakultas Ekonomi dan Bisnis, Universitas Muhammadiyah Surakarta (PKSB)
+            </div>
+            <table class="author-table">
+              <thead>
+                <tr>
+                  <th style="width: 8%;">No</th>
+                  <th style="width: 28%;">NIM</th>
+                  <th>Nama Lengkap Anggota Kelompok</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono">1</td>
+                  <td class="mono"><strong>B200260249</strong></td>
+                  <td><strong>ANNISA RAMADHANI ADRI</strong></td>
+                </tr>
+                <tr>
+                  <td class="mono">2</td>
+                  <td class="mono"><strong>B200260257</strong></td>
+                  <td><strong>FATH AHMADINAWAN</strong></td>
+                </tr>
+                <tr>
+                  <td class="mono">3</td>
+                  <td class="mono"><strong>B200260254</strong></td>
+                  <td><strong>NESYA LUTHFI IGNACIA PUTRI HANAFI</strong></td>
+                </tr>
+                <tr>
+                  <td class="mono">4</td>
+                  <td class="mono"><strong>B200260253</strong></td>
+                  <td><strong>ZALFA FADILA FATIN</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="cover-toc">
+        <div class="toc-heading mono">DAFTAR ISI LENGKAP (7 BAB — PANDUAN AWAM &amp; PROSES AKUNTANSI)</div>
+        <div class="toc-list">
+          <div><strong>Bab 1:</strong> Pengenalan Sistem &amp; Peta 14 Chart of Accounts (CoA)</div>
+          <div><strong>Bab 2:</strong> Pengaturan Profil Kos &amp; Manajemen Kamar Dinamis</div>
+          <div><strong>Bab 3:</strong> Check-In Penghuni, Pembayaran Sewa, &amp; Kuitansi Digital</div>
+          <div><strong>Bab 4:</strong> Kebijakan Denda Fleksibel &amp; Penagihan WA 3 Tingkat</div>
+          <div><strong>Bab 5:</strong> Checkout Penghuni, Rekonsiliasi Deposit, &amp; Berita Acara PDF</div>
+          <div><strong>Bab 6:</strong> Beban Operasional, Laporan Akrual vs Kas, &amp; 5 Kantong Kas</div>
+          <div><strong>Bab 7:</strong> KOST-Index, Lab Simulator What-If, &amp; Tutup Buku Bulanan</div>
+        </div>
+        <div class="cover-footnote mono">
+          <span>Dikelola dengan KELOLAKOSTT • FEB Universitas Muhammadiyah Surakarta</span>
+          <span>Siap Cetak A4 / Lampiran HKI</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         BAB 1 — PENGENALAN SISTEM & PETA 14 CHART OF ACCOUNTS (CoA)
+         ================================================================== -->
+    <section class="chapter">
+      <div class="chapter-banner">
+        <span class="chapter-num mono">BAB 1</span>
+        <h2 class="chapter-title">Pengenalan Sistem &amp; Peta 14 Chart of Accounts (CoA)</h2>
+      </div>
+      <p class="chapter-intro">
+        KELOLAKOSTT v1.0 menggabungkan kemudahan aplikasi operasional kos dengan mesin akuntansi berpasangan (<em>double-entry accrual</em>) yang berjalan otomatis di belakang layar. Pemilik kos cukup mengklik tombol operasional harian, sementara sistem menjamin persamaan Neraca (<strong>Aset = Liabilitas + Ekuitas</strong>) selalu seimbang dengan selisih <strong>Rp 0</strong>.
+      </p>
+
+      <div class="feature-box">
+        <div class="feature-title">
+          <span>1.1 Gambaran Beranda, Penyimpanan Lokal, 4 Modul Utama, &amp; Data Dummy</span>
+          <span class="feature-badge mono">Navigasi Sistem</span>
+        </div>
+        <div class="layer-heading mono">1. Panduan Praktis (Untuk Pengguna Awam):</div>
+        <p>
+          Saat aplikasi dibuka, tampil <strong>Halaman Beranda (Landing Page)</strong> yang memuat pratinjau neraca hidup (tombol <em>Aktual</em>, <em>+Sewa 12 Bln</em>, <em>Tutup Buku</em>), contoh jurnal, <em>Fair Bill Calculator</em>, dan <em>Mini-Simulator Anti-Boncos</em>. Seluruh data tersimpan langsung di peramban perangkat Anda menggunakan <strong>localStorage</strong> tanpa perlu server eksternal.
+        </p>
+        <ol class="steps">
+          <li>Klik <span class="ui-btn">Buka Demo Aplikasi</span> atau <span class="ui-btn">Jalankan Prototipe Interaktif</span> untuk masuk ke aplikasi utama.</li>
+          <li>Gunakan 4 tab navigasi utama: <strong>Dashboard &amp; KOST-Index</strong> (ringkasan KPI, 5 Kantong Kas, skor kesehatan), <strong>Operasional &amp; Kamar</strong> (kelola kamar, tagihan, WA, kuitansi, check-in/checkout, pengeluaran), <strong>Pusat Akuntansi</strong> (tutup buku &amp; 5 laporan keuangan), serta <strong>Lab Simulator What-If</strong> (simulasi bisnis <em>read-only</em>).</li>
+          <li>Klik tombol <span class="ui-btn">Isi Data Dummy 10 Kamar</span> di bilah atas kapan saja jika ingin memuat ulang data latihan lengkap (10 kamar, 8 penghuni aktif, variasi lunas/jatuh tempo/menunggak, 3 kuitansi awal, dan 1 kali tutup buku).</li>
+        </ol>
+      </div>
+
+      <div class="feature-box">
+        <div class="feature-title">
+          <span>1.2 Tabel Referensi 14 Akun Standar (Chart of Accounts) KELOLAKOSTT</span>
+          <span class="feature-badge mono">Standar 14 CoA</span>
+        </div>
+        <p style="font-size: 9.2pt;">
+          Seluruh pencatatan akuntansi di dalam kode sumber KELOLAKOSTT mengacu ketat pada <strong>14 akun standar</strong> berikut ini:
+        </p>
+        <table class="guide-table">
+          <thead>
+            <tr>
+              <th style="width: 9%;">Kode</th>
+              <th style="width: 30%;">Nama Akun (CoA)</th>
+              <th style="width: 17%;">Kategori &amp; Normal</th>
+              <th>Fungsi Praktis dalam Bahasa Awam</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td class="mono"><strong>101</strong></td><td>Kas</td><td><span class="cat-pill cat-asset">ASET • DEBIT</span></td><td>Total uang tunai/saldo rekening bank milik usaha kos saat ini.</td></tr>
+            <tr><td class="mono"><strong>102</strong></td><td>Piutang Sewa Penghuni</td><td><span class="cat-pill cat-asset">ASET • DEBIT</span></td><td>Tagihan sewa atau denda yang sudah menjadi hak kos, tetapi belum dibayar penghuni.</td></tr>
+            <tr><td class="mono"><strong>103</strong></td><td>Bangunan &amp; Furnitur Kos</td><td><span class="cat-pill cat-asset">ASET • DEBIT</span></td><td>Nilai perolehan bangunan rumah kos beserta perabot/AC di dalam kamar.</td></tr>
+            <tr><td class="mono"><strong>104</strong></td><td>Akumulasi Penyusutan Aset Kos</td><td><span class="cat-pill cat-asset">KONTRA ASET • KREDIT</span></td><td>Total pengurangan nilai bangunan &amp; furnitur akibat pemakaian setiap bulan.</td></tr>
+            <tr><td class="mono"><strong>201</strong></td><td>Utang Deposit Penghuni</td><td><span class="cat-pill cat-liab">LIABILITAS • KREDIT</span></td><td>Uang jaminan titipan penghuni yang wajib dikembalikan saat checkout.</td></tr>
+            <tr><td class="mono"><strong>202</strong></td><td>Pendapatan Sewa Diterima di Muka</td><td><span class="cat-pill cat-liab">LIABILITAS • KREDIT</span></td><td>Uang sewa 3/6/12 bulan dibayar di depan yang belum jatuh masanya.</td></tr>
+            <tr><td class="mono"><strong>301</strong></td><td>Modal Pemilik</td><td><span class="cat-pill cat-eq">EKUITAS • KREDIT</span></td><td>Total setoran modal awal (kas &amp; bangunan) pemilik ke dalam usaha kos.</td></tr>
+            <tr><td class="mono"><strong>302</strong></td><td>Prive</td><td><span class="cat-pill cat-eq">KONTRA EKUITAS • DEBIT</span></td><td>Pengambilan uang pribadi pemilik dari kas usaha (mengurangi ekuitas, bukan beban).</td></tr>
+            <tr><td class="mono"><strong>401</strong></td><td>Pendapatan Sewa Kamar</td><td><span class="cat-pill cat-rev">PENDAPATAN • KREDIT</span></td><td>Penghasilan sewa kamar yang sah diakui pada bulan berjalan.</td></tr>
+            <tr><td class="mono"><strong>402</strong></td><td>Pendapatan Denda &amp; Utilitas</td><td><span class="cat-pill cat-rev">PENDAPATAN • KREDIT</span></td><td>Penghasilan dari denda keterlambatan sewa dan potongan ganti rugi kerusakan checkout.</td></tr>
+            <tr><td class="mono"><strong>501</strong></td><td>Beban Listrik, Air &amp; Internet</td><td><span class="cat-pill cat-exp">BEBAN • DEBIT</span></td><td>Biaya utilitas bulanan bersama (PLN, PDAM, WiFi fiber).</td></tr>
+            <tr><td class="mono"><strong>502</strong></td><td>Beban Perbaikan &amp; Maintenance Kamar</td><td><span class="cat-pill cat-exp">BEBAN • DEBIT</span></td><td>Biaya servis AC, perbaikan pipa/kran, cat ulang, yang dapat diikat ke nomor kamar.</td></tr>
+            <tr><td class="mono"><strong>503</strong></td><td>Beban Kebersihan &amp; Operasional</td><td><span class="cat-pill cat-exp">BEBAN • DEBIT</span></td><td>Biaya jasa kebersihan rutin, iuran sampah, dan keamanan lingkungan.</td></tr>
+            <tr><td class="mono"><strong>504</strong></td><td>Beban Penyusutan Aset Kos</td><td><span class="cat-pill cat-exp">BEBAN • DEBIT</span></td><td>Beban non-kas atas keausan bangunan &amp; furnitur yang dicatat tiap Tutup Buku.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         BAB 2 — PENGATURAN PROFIL KOS & MANAJEMEN KAMAR DINAMIS
+         ================================================================== -->
+    <section class="chapter">
+      <div class="chapter-banner">
+        <span class="chapter-num mono">BAB 2</span>
+        <h2 class="chapter-title">Pengaturan Profil Kos &amp; Manajemen Kamar Dinamis</h2>
+      </div>
+      <p class="chapter-intro">
+        Sesuaikan identitas kos dan kapasitas unit kamar secara dinamis. Seluruh indikator okupansi, skor KOST-Index, dan Lab Simulator otomatis menyesuaikan jumlah kamar aktual Anda.
+      </p>
+
+      <div class="feature-box">
+        <div class="feature-title">
+          <span>2.1 Pengaturan Identitas Kos &amp; Tambah/Edit/Hapus Kamar (Single &amp; Batch)</span>
+          <span class="feature-badge mono">Profil &amp; Unit Kamar</span>
+        </div>
+        <div class="layer-heading mono">1. Panduan Praktis (Untuk Pengguna Awam):</div>
+        <ol class="steps">
+          <li><strong>Atur Profil Kos:</strong> Klik <span class="ui-btn">Atur Profil Kos</span> di header atas, isi <em>Nama Properti Kos</em>, <em>Nama Pemilik/Pengelola</em>, <em>Alamat Lengkap</em>, dan <em>No. WhatsApp</em>, lalu klik <span class="ui-btn">Simpan Profil Kos</span>. Identitas ini otomatis tercetak pada kop Kuitansi Digital, Berita Acara Checkout, Laporan Keuangan PDF/CSV, dan tanda tangan WA.</li>
+          <li><strong>Tambah Kamar Satuan atau Batch:</strong> Di tab <strong>Operasional &amp; Kamar</strong>, klik <span class="ui-btn">+ Tambah Kamar</span>. Pilih tab <em>Tambah 1 Kamar</em> atau <em>Tambah Banyak Kamar Sekaligus (Batch)</em> (contoh: Prefix <code>B-</code>, Mulai <code>1</code>, Jumlah <code>5</code> → otomatis membuat <code>B-01</code> s/d <code>B-05</code>). Pilih preset tipe (<code>Standard</code>, <code>Deluxe AC</code>, <code>VIP Kamar Mandi Dalam</code>, <code>Eksklusif</code>), centang fasilitas, isi tarif &amp; deposit standar, lalu simpan.</li>
+          <li><strong>Edit Tipe &amp; Harga / Hapus Kamar Kosong:</strong> Klik ikon <strong>Pensil</strong> (<span class="ui-btn">Edit Tipe &amp; Harga</span>) untuk mengubah nomor, tipe, fasilitas, deposit standar, atau tarif kamar. Untuk menghapus unit, klik ikon <strong>Tempat Sampah</strong> (<span class="ui-btn">Hapus</span>) — sistem hanya mengizinkan penghapusan pada kamar <strong>Kosong</strong> tanpa deposit aktif.</li>
+        </ol>
+
+        <div class="accounting-box">
+          <div class="accounting-box-title">Di Balik Layar Akuntansi (Perlindungan Kontrak Akrual &amp; Akun 202)</div>
+          <p>
+            Pengaturan profil, penambahan kamar kosong, dan pembaruan tarif standar kamar <strong>tidak membuat ayat jurnal keuangan</strong> karena belum ada transaksi kas/kewajiban yang terjadi. Namun saat pemilik mengubah tarif pada <strong>kamar yang sedang terisi</strong>:
+          </p>
+          <ul class="sublist" style="color: var(--slate-800);">
+            <li>Tarif standar baru (<code>baseRent</code>) hanya berlaku untuk penghuni baru atau siklus perpanjangan berikutnya; tarif kontrak aktif (<code>contractMonthlyRate</code>) penghuni saat ini tetap terkunci.</li>
+            <li>Jika penghuni sudah membayar lunas 3/6/12 bulan di muka (memiliki saldo di <strong>Akun 202 Pendapatan Sewa Diterima di Muka</strong>), opsi <em>Upgrade Fasilitas Tengah Kontrak</em> dikunci otomatis. Tujuannya agar nominal amortisasi bulanan (<code>Debit 202 / Kredit 401</code>) tetap persis sama dengan nilai kontrak awal sampai saldo Akun 202 habis tepat <strong>Rp 0</strong>.</li>
+            <li>Setiap perubahan tarif dicatat otomatis pada log <strong>Riwayat Perubahan Harga &amp; Spesifikasi Kamar</strong> sebagai jejak audit.</li>
+          </ul>
+        </div>
+
+        <div class="example-box">
+          <strong class="ex-title">Contoh Ilustrasi Angka:</strong>
+          Kamar <code>K-01</code> sedang ditempati penghuni yang membayar lunas 6 bulan di muka sebesar <strong class="mono">Rp 6.600.000</strong> (Rp 1.100.000/bln di Akun 202). Pemilik menaikkan tarif standar <code>K-01</code> menjadi <strong class="mono">Rp 1.350.000/bln</strong>. Kartu kamar menampilkan <em>Tarif Std Rp 1.350.000</em> dan <em>Kontrak Aktif Rp 1.100.000</em>, sehingga saat Tutup Buku bulanan amortisasi tetap mengakui tepat <strong>Rp 1.100.000</strong>.
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         BAB 3 — CHECK-IN, PEMBAYARAN SEWA, & KUITANSI DIGITAL
+         ================================================================== -->
+    <section class="chapter">
+      <div class="chapter-banner">
+        <span class="chapter-num mono">BAB 3</span>
+        <h2 class="chapter-title">Check-In Penghuni, Pembayaran Sewa (Bulanan vs Dibayar di Muka), &amp; Kuitansi Digital</h2>
+      </div>
+      <p class="chapter-intro">
+        Setiap penerimaan uang sewa dan deposit langsung dipetakan ke akun yang tepat sesuai prinsip akuntansi akrual agar laporan laba rugi mencerminkan penghasilan yang sesungguhnya.
+      </p>
+
+      <div class="feature-box">
+        <div class="feature-title">
+          <span>3.1 Check-In Penghuni Baru (Deposit &amp; Sewa Bulanan vs Multi-Bulan)</span>
+          <span class="feature-badge mono">Form Check-In</span>
+        </div>
+        <div class="layer-heading mono">1. Panduan Praktis (Untuk Pengguna Awam):</div>
+        <ol class="steps">
+          <li>Di tab <strong>Operasional &amp; Kamar</strong>, klik kamar <strong>Kosong</strong> atau pilih pada <em>Form Check-In &amp; Sewa Akrual</em>.</li>
+          <li>Isi <strong>Nama Penghuni</strong>, <strong>No. WhatsApp</strong>, pilih <strong>Termin Bayar</strong> (<code>1 Bulan</code>, <code>3 Bulan</code>, <code>6 Bulan</code>, atau <code>12 Bulan</code>), dan pastikan nominal <strong>Uang Deposit (Rp)</strong> sesuai.</li>
+          <li>Periksa <em>Pratinjau Jurnal Otomatis</em>, lalu klik <span class="ui-btn">Catat Check-In &amp; Posting Jurnal</span>.</li>
+        </ol>
+
+        <div class="accounting-box">
+          <div class="accounting-box-title">Di Balik Layar Akuntansi (Proses Jurnal &amp; Akun)</div>
+          <p>Sistem memisahkan uang jaminan (deposit) sebagai kewajiban dan membedakan perlakuan sewa bulanan dengan sewa dibayar di muka:</p>
+          <table class="journal-table">
+            <thead>
+              <tr>
+                <th>Skenario Transaksi</th>
+                <th>Kode &amp; Nama Akun (14 CoA)</th>
+                <th class="num">Debit</th>
+                <th class="num">Kredit</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td rowspan="2"><strong>A. Penerimaan Deposit</strong><br />(Dicatat sebagai utang/titipan, bukan laba)</td>
+                <td><code>101</code> Kas</td>
+                <td class="num">Rp 500.000</td>
+                <td class="num">—</td>
+              </tr>
+              <tr>
+                <td class="indent"><code>201</code> Utang Deposit Penghuni</td>
+                <td class="num">—</td>
+                <td class="num">Rp 500.000</td>
+              </tr>
+              <tr>
+                <td rowspan="2"><strong>B. Sewa Bulanan (1 Bulan)</strong><br />(Langsung diakui pendapatan)</td>
+                <td><code>101</code> Kas</td>
+                <td class="num">Rp 800.000</td>
+                <td class="num">—</td>
+              </tr>
+              <tr>
+                <td class="indent"><code>401</code> Pendapatan Sewa Kamar</td>
+                <td class="num">—</td>
+                <td class="num">Rp 800.000</td>
+              </tr>
+              <tr>
+                <td rowspan="2"><strong>C. Sewa Dibayar di Muka (12 Bln)</strong><br />(Ditangguhkan di Liabilitas)</td>
+                <td><code>101</code> Kas</td>
+                <td class="num">Rp 9.600.000</td>
+                <td class="num">—</td>
+              </tr>
+              <tr>
+                <td class="indent"><code>202</code> Pendapatan Sewa Diterima di Muka</td>
+                <td class="num">—</td>
+                <td class="num">Rp 9.600.000</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="impact-line">
+            <strong>Dampak Laporan:</strong> Pada skenario A &amp; C, <strong>Saldo Kas (101)</strong> naik di Neraca, diimbangi kenaikan <strong>Liabilitas (201/202)</strong>, sedangkan <strong>Laba Rugi belum naik</strong> (terhindar dari ilusi laba semu). Pada skenario B, Kas dan Laba Bersih sama-sama naik Rp 800.000.
+          </div>
+        </div>
+
+        <div class="example-box">
+          <strong class="ex-title">Contoh Ilustrasi Angka:</strong>
+          Raka masuk kamar <code>K-02</code> (Rp 800.000/bln) dengan termin <strong>12 bulan</strong> + deposit <strong>Rp 500.000</strong>. Total kas masuk <strong class="mono">Rp 10.100.000</strong>, tetapi Laba Rugi bulan ini tetap <strong class="mono">Rp 0</strong> hingga proses Tutup Buku bulanan mengakui hak sewa sebesar Rp 800.000/bulan.
+        </div>
+      </div>
+
+      <div class="feature-box">
+        <div class="feature-title">
+          <span>3.2 Pembayaran Sewa Bulanan &amp; Kuitansi Digital Otomatis</span>
+          <span class="feature-badge mono">Catat Bayar &amp; Kuitansi</span>
+        </div>
+        <div class="layer-heading mono">1. Panduan Praktis (Untuk Pengguna Awam):</div>
+        <ol class="steps">
+          <li>Klik <span class="ui-btn">Catat Bayar</span> pada kartu kamar atau tabel <em>Urutan Jatuh Tempo Terdekat</em>.</li>
+          <li>Pilih <strong>Metode Pembayaran</strong> (<code>Transfer Bank</code>, <code>QRIS / E-Wallet</code>, <code>Tunai</code>, atau <code>Transfer / Tunai</code>), tentukan apakah denda ditagihkan atau dibebaskan, lalu klik <span class="ui-btn">Konfirmasi Bayar &amp; Terbitkan Kuitansi</span>.</li>
+          <li>Pada modal <strong>Kuitansi Digital Resmi</strong> (nomor <code>KWT-YYYYMM-XXXX</code>, stempel <strong>LUNAS</strong>, terbilang), klik <span class="ui-btn">Salin Ringkasan ke WA</span> atau <span class="ui-btn">Cetak / Simpan PDF</span>.</li>
+        </ol>
+
+        <div class="accounting-box">
+          <div class="accounting-box-title">Di Balik Layar Akuntansi (Pelunasan Sewa &amp; Piutang)</div>
+          <p>Jika tagihan sebelumnya sudah diakui sebagai piutang di <strong>Akun 102</strong>, pembayaran mengkredit <code>102 Piutang Sewa Penghuni</code>; jika belum pernah diposting piutang, langsung mengkredit <code>401 Pendapatan Sewa Kamar</code> (dan <code>402 Pendapatan Denda &amp; Utilitas</code> untuk denda baru).</p>
+          <div class="impact-line">
+            <strong>Dampak Laporan:</strong> Saldo Kas (101) bertambah sebesar total uang diterima, Piutang (102) berkurang/lunas, dan tanggal jatuh tempo otomatis bergeser ke bulan berikutnya.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         BAB 4 — KEBIJAKAN DENDA FLEKSIBEL & PENAGIHAN WHATSAPP 3 TINGKAT
+         ================================================================== -->
+    <section class="chapter">
+      <div class="chapter-banner">
+        <span class="chapter-num mono">BAB 4</span>
+        <h2 class="chapter-title">Kebijakan Denda Fleksibel &amp; Penagihan WhatsApp 3 Tingkat</h2>
+      </div>
+      <p class="chapter-intro">
+        Mengotomatisasi perhitungan denda yang adil sekaligus menyediakan pengingat WhatsApp 3 tingkat yang siap tempel tanpa perlu mengetik manual.
+      </p>
+
+      <div class="feature-box">
+        <div class="feature-title">
+          <span>4.1 Atur Kebijakan Denda, Aging Piutang, &amp; Pengingat WhatsApp 3 Level</span>
+          <span class="feature-badge mono">Penagihan &amp; Denda</span>
+        </div>
+        <div class="layer-heading mono">1. Panduan Praktis (Untuk Pengguna Awam):</div>
+        <ol class="steps">
+          <li>Pada panel <strong>ATUR KEBIJAKAN DENDA</strong> (sejajar dengan <em>Aging Piutang</em>), atur <strong>Masa Tenggang [Hari]</strong> (default <code>3</code>), <strong>Denda / Hari [Rp]</strong> (default <code>15.000</code>), dan <strong>Batas Maks [%]</strong> (default <code>20%</code> dari tarif sewa), lalu klik <span class="ui-btn">Simpan Aturan</span>.</li>
+          <li>Pantau kelompok keterlambatan di kotak <strong>Aging Piutang</strong> (<code>1–7 Hari</code>, <code>8–30 Hari</code>, <code>&gt; 30 Hari</code>).</li>
+          <li>Pada tabel <em>Urutan Jatuh Tempo Terdekat</em>, klik <span class="ui-btn">Pengingat WA</span> dan pilih salah satu dari 3 level (sistem menandai level <strong>Disarankan</strong>): <strong>Level 1 — Pengingat Ramah</strong> (H-3 s/d masa tenggang), <strong>Level 2 — Teguran Jatuh Tempo</strong> (lewat masa tenggang, rincian denda aktif), atau <strong>Level 3 — Peringatan Terakhir</strong> (tunggakan berat &gt; 14 hari / menyentuh cap denda).</li>
+          <li>Bila ingin membukukan denda tertunggak ke piutang sebelum dibayar, klik tombol <span class="ui-btn">Akui Denda</span>.</li>
+        </ol>
+
+        <div class="accounting-box">
+          <div class="accounting-box-title">Di Balik Layar Akuntansi (Pengakuan Akrual Piutang Denda &amp; Pelunasannya)</div>
+          <table class="journal-table">
+            <thead>
+              <tr>
+                <th>Tahap Transaksi</th>
+                <th>Kode &amp; Nama Akun (14 CoA)</th>
+                <th class="num">Debit</th>
+                <th class="num">Kredit</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td rowspan="2"><strong>1. Saat Klik "Akui Denda"</strong><br />(Denda diakui akrual sebelum kas masuk)</td>
+                <td><code>102</code> Piutang Sewa Penghuni</td>
+                <td class="num">Rp 30.000</td>
+                <td class="num">—</td>
+              </tr>
+              <tr>
+                <td class="indent"><code>402</code> Pendapatan Denda &amp; Utilitas</td>
+                <td class="num">—</td>
+                <td class="num">Rp 30.000</td>
+              </tr>
+              <tr>
+                <td rowspan="2"><strong>2. Saat Pelunasan Tunggakan Sewa + Denda</strong><br />(Menutup Piutang 102 saat penghuni bayar)</td>
+                <td><code>101</code> Kas</td>
+                <td class="num">Rp 830.000</td>
+                <td class="num">—</td>
+              </tr>
+              <tr>
+                <td class="indent"><code>102</code> Piutang Sewa Penghuni</td>
+                <td class="num">—</td>
+                <td class="num">Rp 830.000</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="impact-line">
+            <strong>Dampak Laporan:</strong> Tahap 1 menaikkan Aset Piutang (102) dan Laba Rugi (402) walau kas belum diterima. Tahap 2 mengonversi Piutang (102) menjadi Kas (101). Jika pemilik membebaskan denda yang telanjur di-<em>assess</em>, sistem otomatis membuat jurnal pembalik <code>Dr 402 / Cr 102</code>.
+          </div>
+        </div>
+
+        <div class="example-box">
+          <strong class="ex-title">Contoh Ilustrasi Angka:</strong>
+          Kamar <code>K-06</code> (tarif Rp 800.000) menunggak <strong>5 hari</strong> dengan masa tenggang 3 hari → hari kena denda = <code>5 − 3 = 2 hari</code> × Rp 15.000 = <strong class="mono">Rp 30.000</strong>. Saat penghuni melunasi, Kas masuk <strong class="mono">Rp 830.000</strong> dan Kuitansi <code>KWT</code> terbit otomatis.
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         BAB 5 — CHECKOUT PENGHUNI, REKONSILIASI DEPOSIT, & BERITA ACARA PDF
+         ================================================================== -->
+    <section class="chapter">
+      <div class="chapter-banner">
+        <span class="chapter-num mono">BAB 5</span>
+        <h2 class="chapter-title">Checkout Penghuni, Rekonsiliasi Deposit, &amp; Berita Acara PDF</h2>
+      </div>
+      <p class="chapter-intro">
+        Mengembalikan sisa uang jaminan (deposit) secara akurat, mencatat potongan kerusakan, melacak tenggat transfer, dan mencetak Berita Acara Serah Terima sebagai bukti legal bersama.
+      </p>
+
+      <div class="feature-box">
+        <div class="feature-title">
+          <span>5.1 Rekonsiliasi Deposit, Potongan Kerusakan, Link Bukti, &amp; Berita Acara PDF</span>
+          <span class="feature-badge mono">Checkout &amp; Akun 201</span>
+        </div>
+        <div class="layer-heading mono">1. Panduan Praktis (Untuk Pengguna Awam):</div>
+        <ol class="steps">
+          <li>Klik tombol <span class="ui-btn">Checkout</span> pada kartu kamar terisi (atau klik <span class="ui-btn">Buka Modal Rekonsiliasi &amp; Checkout</span>).</li>
+          <li>Sesuaikan <strong>Tanggal Checkout</strong> dan <strong>Tenggat Transfer Deposit</strong> (otomatis +3 hari), serta tempelkan <strong>Link URL Bukti Foto Kerusakan (Opsional)</strong> (Google Drive/WA) jika ada kerusakan.</li>
+          <li>Tambahkan potongan kerusakan/kebersihan dari tombol preset (misal <code>+ Cuci AC Akhir Rp 75.000</code>, <code>+ Perbaikan Cat Dinding Rp 150.000</code>) atau manual, serta centang pelunasan tunggakan jika penghuni masih menunggak.</li>
+          <li>Klik <span class="ui-btn">Konfirmasi Checkout &amp; Posting Jurnal</span>. Di tabel <em>Riwayat Checkout</em>, klik <span class="ui-btn">Cetak Berita Acara (PDF)</span> untuk mencetak dokumen bertanda tangan dua pihak, dan klik <span class="ui-btn">Tandai Sudah Ditransfer</span> setelah uang sisa deposit ditransfer.</li>
+        </ol>
+
+        <div class="accounting-box">
+          <div class="accounting-box-title">Di Balik Layar Akuntansi (Jurnal Majemuk Checkout — Compound Entry)</div>
+          <p>Saat checkout diposting, sistem menutup penuh saldo kewajiban deposit penghuni di <strong>Akun 201</strong>, mengakui pemulihan kerusakan/kebersihan ke akun pendapatan lain pada 14 CoA aktual (<strong>Akun 402 Pendapatan Denda &amp; Utilitas</strong>), dan mencatat kas keluar bersih di <strong>Akun 101</strong>:</p>
+          <table class="journal-table">
+            <thead>
+              <tr>
+                <th>Kode &amp; Nama Akun (14 CoA Aktual)</th>
+                <th>Keterangan Transaksi</th>
+                <th class="num">Debit</th>
+                <th class="num">Kredit</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>201</code> Utang Deposit Penghuni</td>
+                <td>Menutup penuh kewajiban deposit kamar</td>
+                <td class="num">Rp 500.000</td>
+                <td class="num">—</td>
+              </tr>
+              <tr>
+                <td class="indent"><code>402</code> Pendapatan Denda &amp; Utilitas</td>
+                <td>Pemulihan kerusakan / cuci AC akhir</td>
+                <td class="num">—</td>
+                <td class="num">Rp 75.000</td>
+              </tr>
+              <tr>
+                <td class="indent"><code>101</code> Kas</td>
+                <td>Sisa deposit dikembalikan ke penghuni</td>
+                <td class="num">—</td>
+                <td class="num">Rp 425.000</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="impact-line">
+            <strong>Dampak Laporan:</strong> Kewajiban Deposit (201) turun Rp 500.000 menjadi Rp 0, Kas (101) berkurang Rp 425.000, dan Laba Rugi naik Rp 75.000 (Akun 402). <em>(Bila total potongan + tunggakan melebihi deposit, sistem otomatis membalik selisihnya menjadi <code>Debit 101 Kas</code> sebagai tambahan bayar dari penghuni).</em>
+          </div>
+        </div>
+
+        <div class="example-box">
+          <strong class="ex-title">Contoh Ilustrasi Angka:</strong>
+          Nadia (<code>K-03</code>) checkout dengan deposit awal <strong class="mono">Rp 500.000</strong> dan potongan <em>Cuci AC Akhir</em> <strong class="mono">Rp 75.000</strong>. Sisa yang dikembalikan adalah <strong class="mono">Rp 425.000</strong> dengan tenggat transfer H+3 dan Berita Acara nomor <code>BA-202612-0001</code>.
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         BAB 6 — BEBAN OPERASIONAL, LAPORAN AKRUAL VS KAS, & 5 KANTONG KAS AMAN
+         ================================================================== -->
+    <section class="chapter">
+      <div class="chapter-banner">
+        <span class="chapter-num mono">BAB 6</span>
+        <h2 class="chapter-title">Pencatatan Beban Operasional, Laporan Akrual vs Kas, &amp; 5 Kantong Kas Aman</h2>
+      </div>
+      <p class="chapter-intro">
+        Mencatat biaya operasional harian, memahami perbedaan antara Laba Akrual dan Kas Tunai melalui Jembatan Rekonsiliasi, serta memisahkan saldo kas ke 5 Kantong Aman sebelum pemilik menarik uang pribadi (Prive).
+      </p>
+
+      <div class="feature-box">
+        <div class="feature-title">
+          <span>6.1 Mencatat Beban Operasional &amp; Membaca Laporan Keuangan + Ekspor Excel/PDF</span>
+          <span class="feature-badge mono">Beban &amp; Laporan</span>
+        </div>
+        <div class="layer-heading mono">1. Panduan Praktis (Untuk Pengguna Awam):</div>
+        <ol class="steps">
+          <li><strong>Catat Pengeluaran:</strong> Di tab <strong>Operasional &amp; Kamar</strong> kartu <em>Pengeluaran &amp; Fair Bill Split</em>, pilih kategori <code>501 Utilitas</code> (otomatis membagi rata per penghuni aktif), <code>502 Maintenance</code> (ikat ke nomor kamar untuk deteksi kamar vampir), atau <code>503 Operasional</code>. Isi deskripsi &amp; nominal lalu klik <span class="ui-btn">Catat Pengeluaran &amp; Jurnal Kas</span>.</li>
+          <li><strong>Baca Laporan &amp; Ekspor:</strong> Buka tab <strong>Pusat Akuntansi</strong>, pilih filter <span class="ui-btn">Semua Periode</span> atau <span class="ui-btn">Bulan Berjalan</span>, lalu telusuri 5 sub-tab: <strong>Jurnal &amp; Buku Besar</strong>, <strong>Laba Rugi</strong>, <strong>Jembatan Akrual vs Kas</strong>, <strong>Arus Kas</strong>, dan <strong>Neraca</strong>. Klik <span class="ui-btn">Ekspor Excel (.csv)</span> atau <span class="ui-btn">Cetak / Simpan PDF</span> untuk arsip.</li>
+        </ol>
+
+        <div class="accounting-box">
+          <div class="accounting-box-title">Di Balik Layar Akuntansi (Jurnal Beban 501–503 &amp; Jembatan Akrual vs Kas)</div>
+          <table class="journal-table">
+            <thead>
+              <tr>
+                <th>Kode &amp; Nama Akun (14 CoA)</th>
+                <th>Keterangan Transaksi</th>
+                <th class="num">Debit</th>
+                <th class="num">Kredit</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>501 / 502 / 503</code> Beban Operasional</td>
+                <td>Utilitas / Maintenance Kamar / Kebersihan</td>
+                <td class="num">Rp 480.000</td>
+                <td class="num">—</td>
+              </tr>
+              <tr>
+                <td class="indent"><code>101</code> Kas</td>
+                <td>Pengeluaran kas tunai / transfer</td>
+                <td class="num">—</td>
+                <td class="num">Rp 480.000</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="impact-line">
+            <strong>Rumus Jembatan Akrual vs Kas:</strong> <code>Arus Kas Operasi = Laba Bersih Akrual + Penyusutan Non-Kas (504) ± Perubahan Sewa di Muka (202) ± Perubahan Deposit (201) ∓ Perubahan Piutang (102)</code>. Hasil akhirnya selalu cocok 100% dengan mutasi Kas Operasi Akun 101 (<strong>Selisih Rp 0</strong>).
+          </div>
+        </div>
+      </div>
+
+      <div class="feature-box">
+        <div class="feature-title">
+          <span>6.2 Pemisahan 5 Kantong Kas Aman &amp; Penarikan Pribadi Pemilik (Prive)</span>
+          <span class="feature-badge mono">Alokasi Kas &amp; Akun 302</span>
+        </div>
+        <div class="layer-heading mono">1. Panduan Praktis (Untuk Pengguna Awam):</div>
+        <ol class="steps">
+          <li>Di tab <strong>Dashboard &amp; KOST-Index</strong>, pantau batang progres <strong>Portofolio Alokasi Kas Aman (5 Kantong Kas Akrual)</strong>:
+            <ul class="sublist">
+              <li><span class="swatch" style="background:#475569;"></span><strong>P1 Dana Titipan Deposit (Akun 201):</strong> Wajib dikunci 100%, milik penghuni.</li>
+              <li><span class="swatch" style="background:#0EA5E9;"></span><strong>P2 Cadangan Sewa Dibayar di Muka (Akun 202):</strong> Untuk biaya operasional bulan mendatang.</li>
+              <li><span class="swatch" style="background:#FBBF24;"></span><strong>P3 Cadangan Perawatan Fasilitas:</strong> Akumulasi Penyusutan (104) + persentase perawatan (default <strong>5%</strong> dari Akun 401).</li>
+              <li><span class="swatch" style="background:#2DD4BF;"></span><strong>P4 Cadangan Pajak Usaha:</strong> Persentase pajak UMKM/sewa (default <strong>0,5%</strong> dari Akun 401).</li>
+              <li><span class="swatch" style="background:#00AB6B;"></span><strong>P5 Kas Bebas Aman (Safe-to-Spend):</strong> Sisa kas bersih yang benar-benar aman ditarik pemilik.</li>
+            </ul>
+          </li>
+          <li>Klik <span class="ui-btn">Atur Persentase &amp; Target Prive</span> untuk mengubah % cadangan dan target prive bulanan (default Rp 2.000.000/bln).</li>
+          <li>Untuk menarik uang pribadi, klik <span class="ui-btn">Catat Tarik Prive (Pribadi)</span>, isi nominal &amp; catatan, lalu klik <span class="ui-btn">Konfirmasi Tarik Prive</span>. Bila nominal melebihi <strong>Pos 5</strong>, muncul peringatan merah dan kotak centang wajib <em>"Saya paham dan tetap ingin menarik dana ini"</em>.</li>
+        </ol>
+
+        <div class="accounting-box">
+          <div class="accounting-box-title">Di Balik Layar Akuntansi (Jurnal Penarikan Pribadi / Prive)</div>
+          <table class="journal-table">
+            <thead>
+              <tr>
+                <th>Kode &amp; Nama Akun (14 CoA)</th>
+                <th>Keterangan Transaksi</th>
+                <th class="num">Debit</th>
+                <th class="num">Kredit</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>302</code> Prive</td>
+                <td>Penarikan uang pribadi pemilik (mengurangi Ekuitas)</td>
+                <td class="num">Rp 1.500.000</td>
+                <td class="num">—</td>
+              </tr>
+              <tr>
+                <td class="indent"><code>101</code> Kas</td>
+                <td>Kas keluar ke rekening pribadi pemilik</td>
+                <td class="num">—</td>
+                <td class="num">Rp 1.500.000</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="impact-line">
+            <strong>Dampak Laporan:</strong> Prive (302) <strong>TIDAK masuk Laporan Laba Rugi</strong> karena bukan biaya operasional usaha kos. Prive langsung mengurangi <strong>Ekuitas Pemilik</strong> di Laporan Perubahan Ekuitas &amp; Neraca serta mengurangi Saldo Kas (101).
+          </div>
+        </div>
+
+        <div class="example-box">
+          <strong class="ex-title">Contoh Ilustrasi Angka:</strong>
+          Saldo Kas (101) sebesar <strong class="mono">Rp 50.365.000</strong> terdiri dari 4 pos wajib/cadangan sebesar <strong class="mono">Rp 45.901.500</strong>, sehingga <strong>Kas Bebas Aman (Pos 5)</strong> adalah <strong class="mono">Rp 4.463.500</strong>. Pemilik menarik Prive <strong class="mono">Rp 1.500.000</strong> → aman dalam batas Pos 5 &amp; target bulanan Rp 2.000.000.
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         BAB 7 — KOST-INDEX, LAB SIMULATOR WHAT-IF, & TUTUP BUKU BULANAN
+         ================================================================== -->
+    <section class="chapter">
+      <div class="chapter-banner">
+        <span class="chapter-num mono">BAB 7</span>
+        <h2 class="chapter-title">KOST-Index, Lab Simulator What-If, &amp; Siklus Tutup Buku Bulanan</h2>
+      </div>
+      <p class="chapter-intro">
+        Mengukur kesehatan usaha kos secara objektif, menguji keputusan bisnis sebelum mengeluarkan modal, dan menutup siklus pembukuan akrual setiap akhir bulan.
+      </p>
+
+      <div class="feature-box">
+        <div class="feature-title">
+          <span>7.1 Membaca KOST-Index (0–100) &amp; Menjalankan Lab Simulator What-If</span>
+          <span class="feature-badge mono">Analitik &amp; Simulasi</span>
+        </div>
+        <div class="layer-heading mono">1. Panduan Praktis (Untuk Pengguna Awam):</div>
+        <ol class="steps">
+          <li><strong>KOST-Index (Dashboard):</strong> Skor 0–100 dihitung transparan dari 4 bobot: <strong>Okupansi Kamar (30%)</strong>, <strong>Ketepatan Bayar (25%)</strong>, <strong>Efisiensi Operasional (25%)</strong>, dan <strong>Rasio Maintenance (20%)</strong>. Panel <em>Owner Decision Center</em> di sebelahnya langsung memberi rekomendasi aksi konkret.</li>
+          <li><strong>Lab Simulator What-If:</strong> Buka tab <strong>Lab Simulator What-If</strong> untuk mencoba 3 skenario tanpa mengubah data pembukuan (<em>Read-Only</em>): (1) <em>Elastisitas Tarif &amp; Break-Even Occupancy</em>, (2) <em>Capital Budgeting Upgrade VIP/AC</em> (menghitung <em>Payback Period</em> &amp; <em>ROI Tahunan</em>), dan (3) <em>Stress-Test Arus Kas 6 Bulan &amp; Cash Runway</em>.</li>
+        </ol>
+        <div class="example-box">
+          <strong class="ex-title">Contoh Ilustrasi Angka (Capital Budgeting Renovasi):</strong>
+          Upgrade <strong>2 kamar</strong> biaya <strong class="mono">Rp 4.500.000/kamar</strong> (Total Investasi Rp 9.000.000), kenaikan tarif Rp 300.000/bln, tambahan listrik Rp 75.000/bln → tambahan laba bersih Rp 450.000/bln → modal kembali (<strong>Payback Period</strong>) tepat dalam <strong>20 bulan</strong> (ROI <strong>60%/tahun</strong>).
+        </div>
+      </div>
+
+      <div class="feature-box">
+        <div class="feature-title">
+          <span>7.2 Siklus Wajib Tutup Buku Bulanan (Adjusting Entries)</span>
+          <span class="feature-badge mono">Pusat Akuntansi • Akhir Bulan</span>
+        </div>
+        <div class="layer-heading mono">1. Panduan Praktis (Untuk Pengguna Awam):</div>
+        <ol class="steps">
+          <li>Setiap akhir bulan, buka tab <strong>Pusat Akuntansi</strong>.</li>
+          <li>Pada panel <em>PROSES AKRUAL &amp; TUTUP BUKU BULANAN</em>, periksa/ubah kolom <strong>Penyusutan/Bln</strong> (default <code>Rp 1.000.000</code>).</li>
+          <li>Klik tombol hijau <span class="ui-btn">Proses Tutup Buku &amp; Amortisasi Bulanan</span>. Dalam satu klik, seluruh penghuni multi-bulan diamortisasi 1 bulan dan penyusutan aset tercatat otomatis.</li>
+        </ol>
+
+        <div class="accounting-box">
+          <div class="accounting-box-title">Di Balik Layar Akuntansi (Jurnal Penyesuaian / Adjusting Entries)</div>
+          <table class="journal-table">
+            <thead>
+              <tr>
+                <th>Jurnal Penyesuaian</th>
+                <th>Kode &amp; Nama Akun (14 CoA)</th>
+                <th class="num">Debit</th>
+                <th class="num">Kredit</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td rowspan="2"><strong>A. Amortisasi Sewa Dibayar di Muka</strong><br />(Pengakuan hak sewa 1 bulan dari penyewa 3/6/12 bln)</td>
+                <td><code>202</code> Pendapatan Sewa Diterima di Muka</td>
+                <td class="num">Rp 3.000.000</td>
+                <td class="num">—</td>
+              </tr>
+              <tr>
+                <td class="indent"><code>401</code> Pendapatan Sewa Kamar</td>
+                <td class="num">—</td>
+                <td class="num">Rp 3.000.000</td>
+              </tr>
+              <tr>
+                <td rowspan="2"><strong>B. Penyusutan Aset Tetap Bulanan</strong><br />(Beban non-kas bangunan &amp; furnitur)</td>
+                <td><code>504</code> Beban Penyusutan Aset Kos</td>
+                <td class="num">Rp 1.000.000</td>
+                <td class="num">—</td>
+              </tr>
+              <tr>
+                <td class="indent"><code>104</code> Akumulasi Penyusutan Aset Kos</td>
+                <td class="num">—</td>
+                <td class="num">Rp 1.000.000</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="impact-line">
+            <strong>Dampak Laporan:</strong> Kedua jurnal di atas bersifat <strong>non-kas</strong> (tidak mengubah Saldo Kas 101). Jurnal A menurunkan Liabilitas (202) &amp; menaikkan Pendapatan (401), sedangkan Jurnal B menambah Beban Penyusutan (504) &amp; mengurangi nilai buku aset melalui Kontra Aset (104). Persamaan Neraca tetap <strong>Balance (Selisih Rp 0)</strong>.
+          </div>
+        </div>
+
+        <div class="example-box">
+          <strong class="ex-title">Contoh Ilustrasi Angka:</strong>
+          Tiga kamar bayar di muka (<code>K-01</code> Rp 1,1 jt, <code>K-02</code> Rp 800 rb, <code>K-05</code> Rp 1,1 jt = total <strong class="mono">Rp 3.000.000</strong>) diamortisasi sekaligus ke Akun 401, dan penyusutan <strong class="mono">Rp 1.000.000</strong> dicatat ke Akun 504/104 → Laba Bersih Akrual bertambah neto <strong class="mono">+Rp 2.000.000</strong> sementara Saldo Kas (101) tetap utuh.
+        </div>
+      </div>
+
+      <div class="closing-stamp mono">
+        <span>✓ Dikelola dengan KELOLAKOSTT v1.0 • Kelompok 5 — FEB Universitas Muhammadiyah Surakarta</span>
+        <span>Akhir Dokumen Panduan &amp; Arsitektur Akuntansi</span>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

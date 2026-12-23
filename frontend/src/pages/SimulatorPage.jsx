@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ResponsiveContainer,
   LineChart,
@@ -20,6 +20,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useKost } from '../context/KostContext';
+import IconBadge from '../components/IconBadge';
 import { formatRp } from '../utils/formatters';
 
 export default function SimulatorPage() {
@@ -67,27 +68,44 @@ export default function SimulatorPage() {
   const uOut = simResult.scenarios.roomUpgrade.outputs;
   const cOut = simResult.scenarios.cashStressTest.outputs;
   const cProj = simResult.scenarios.cashStressTest.projections;
-  const totalRooms = simResult.baseline.totalRooms || 10;
+  const totalRooms = simResult.baseline.totalRooms;
+  const sliderMaxRooms = Math.max(1, totalRooms);
+
+  useEffect(() => {
+    setParams((prev) => {
+      if (prev.tariffElasticity.simulatedOccupiedRooms <= totalRooms) return prev;
+      return {
+        ...prev,
+        tariffElasticity: {
+          ...prev.tariffElasticity,
+          simulatedOccupiedRooms: totalRooms,
+        },
+      };
+    });
+  }, [totalRooms]);
 
   return (
     <div className="space-y-6">
       {/* Header Banner Read-Only Sandbox */}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-hairline bg-white p-5">
-        <div>
-          <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-forest">
-            <Lock className="h-3.5 w-3.5" />
-            LAB SIMULATOR WHAT-IF (READ-ONLY IN-MEMORY ENGINE)
+      <section className="group flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#C8EFE0] bg-[#E8F8F2] p-5 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
+        <div className="flex items-start gap-3.5">
+          <IconBadge icon={SlidersHorizontal} tone="analytics" size="lg" />
+          <div>
+            <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#008754]">
+              <Lock strokeWidth={2.2} className="h-3.5 w-3.5" />
+              LAB SIMULATOR WHAT-IF (READ-ONLY IN-MEMORY ENGINE)
+            </div>
+            <h2 className="mt-0.5 font-display text-xl font-bold text-slate-800">
+              Simulasi Tarif, Capital Budgeting Renovasi, &amp; Stress-Test Arus Kas
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-600">
+              Menggunakan saldo aktual dari Local Storage sebagai baseline dan menghitung proyeksi secara real-time tanpa mengubah data Laporan Keuangan.
+            </p>
           </div>
-          <h2 className="mt-1 font-display text-xl font-bold text-ink">
-            Simulasi Tarif, Capital Budgeting Renovasi, &amp; Stress-Test Arus Kas
-          </h2>
-          <p className="mt-0.5 text-xs text-ink-secondary">
-            Menggunakan saldo aktual dari Local Storage sebagai baseline dan menghitung proyeksi secara real-time tanpa mengubah data Laporan Keuangan.
-          </p>
         </div>
 
-        <span className="inline-flex items-center gap-1.5 rounded border border-emerald-border bg-emerald-soft px-3 py-1.5 font-mono text-xs font-semibold text-emerald-forest">
-          <Zap className="h-3.5 w-3.5" />
+        <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#C8EFE0] bg-white px-3.5 py-2 font-mono text-xs font-bold text-[#008754] shadow-sm">
+          <Zap strokeWidth={2.2} className="h-3.5 w-3.5 text-amber-500" />
           Real-Time Instant Engine (0ms)
         </span>
       </section>
@@ -95,10 +113,10 @@ export default function SimulatorPage() {
       {/* ====================================================================
           SKENARIO 1: Elastisitas Tarif & Break-Even Occupancy + LineChart
          ==================================================================== */}
-      <section className="rounded-md border border-hairline bg-white p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-4">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="h-4 w-4 text-emerald-forest" />
+      <section className="group rounded-2xl border border-slate-200/75 bg-white p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-4">
+          <div className="flex items-center gap-3">
+            <IconBadge icon={TrendingUp} tone="analytics" size="md" />
             <h3 className="font-display text-lg font-bold text-ink">
               1. Simulator Elastisitas Tarif &amp; Break-Even Occupancy
             </h3>
@@ -155,9 +173,9 @@ export default function SimulatorPage() {
               <input
                 type="range"
                 min={0}
-                max={totalRooms}
+                max={sliderMaxRooms}
                 step={1}
-                value={params.tariffElasticity.simulatedOccupiedRooms}
+                value={Math.min(params.tariffElasticity.simulatedOccupiedRooms, sliderMaxRooms)}
                 onChange={(e) =>
                   updateSection(
                     'tariffElasticity',
@@ -302,9 +320,9 @@ export default function SimulatorPage() {
          ==================================================================== */}
       <section className="grid gap-6 lg:grid-cols-12">
         {/* SKENARIO 2: Capital Budgeting Upgrade Kamar */}
-        <div className="rounded-md border border-hairline bg-white p-6 lg:col-span-5">
-          <div className="flex items-center gap-2 border-b border-hairline pb-3">
-            <Hammer className="h-4 w-4 text-emerald-forest" />
+        <div className="group rounded-2xl border border-slate-200/75 bg-white p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)] lg:col-span-5">
+          <div className="flex items-center gap-3 border-b border-slate-200/80 pb-3">
+            <IconBadge icon={Hammer} tone="sage" size="md" />
             <h3 className="font-display text-base font-bold text-ink">
               2. Capital Budgeting: Upgrade Kamar ke VIP/AC
             </h3>
@@ -422,10 +440,15 @@ export default function SimulatorPage() {
         </div>
 
         {/* SKENARIO 3: Stress-Test Arus Kas 6 Bulan + AreaChart */}
-        <div className="rounded-md border border-hairline bg-white p-6 lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
-            <div className="flex items-center gap-2">
-              <ShieldAlert className="h-4 w-4 text-terracotta" />
+        <div className="group rounded-2xl border border-slate-200/75 bg-white p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)] lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
+            <div className="flex items-center gap-3">
+              <IconBadge
+                icon={ShieldAlert}
+                tone={cOut.hasCashShortfall ? 'danger' : 'finance'}
+                size="md"
+                ping={cOut.hasCashShortfall}
+              />
               <h3 className="font-display text-base font-bold text-ink">
                 3. Stress-Test Arus Kas 6 Bulan &amp; Cash Runway
               </h3>
