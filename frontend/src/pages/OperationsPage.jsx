@@ -32,6 +32,7 @@ import AddRoomModal from '../components/AddRoomModal';
 import CheckoutReconciliationModal from '../components/CheckoutReconciliationModal';
 import CheckoutHandoverPrintModal from '../components/CheckoutHandoverPrintModal';
 import PaymentReceiptModal from '../components/PaymentReceiptModal';
+import ReceiptWhatsAppModal from '../components/ReceiptWhatsAppModal';
 import RoomEditorModal from '../components/RoomEditorModal';
 import WhatsAppReminderModal from '../components/WhatsAppReminderModal';
 import IconBadge from '../components/IconBadge';
@@ -161,12 +162,23 @@ export default function OperationsPage({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [paymentModalRoomId]);
 
-  // Official Digital Payment Receipt Modal State
+  // Official Digital Payment Receipt Modal State + Direct WA Receipt Modal State
   const [activeReceiptId, setActiveReceiptId] = useState(null);
+  const [waReceiptId, setWaReceiptId] = useState(null);
   const activeReceipt = useMemo(
     () => paymentReceipts.find((r) => r.id === activeReceiptId) || null,
     [paymentReceipts, activeReceiptId]
   );
+  const waReceipt = useMemo(
+    () => paymentReceipts.find((r) => r.id === waReceiptId) || null,
+    [paymentReceipts, waReceiptId]
+  );
+  const waReceiptPhone = useMemo(() => {
+    if (!waReceipt) return '';
+    if (waReceipt.tenantPhone) return waReceipt.tenantPhone;
+    const matchedTenant = tenants.find((t) => t.id === waReceipt.tenantId);
+    return matchedTenant?.phone || '';
+  }, [waReceipt, tenants]);
 
   // Checkout & Deposit Reconciliation Modal State
   const [checkoutModalRoomId, setCheckoutModalRoomId] = useState(null);
@@ -1860,14 +1872,24 @@ export default function OperationsPage({
                             {formatRp(rcp.totalPaid)}
                           </td>
                           <td className="px-3 py-2.5 text-right">
-                            <button
-                              type="button"
-                              onClick={() => setActiveReceiptId(rcp.id)}
-                              className="inline-flex min-h-[44px] items-center gap-1 rounded-[6px] border border-[#0c0a08] bg-[#ffffff] px-2.5 text-[11px] text-[#0c0a08] transition-colors hover:bg-[#1a1919] hover:text-[#ffffff] sm:min-h-[34px]"
-                            >
-                              <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
-                              Kuitansi
-                            </button>
+                            <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setWaReceiptId(rcp.id)}
+                                className="inline-flex min-h-[44px] items-center gap-1 rounded-[6px] border border-[#0c0a08] bg-[#ffffff] px-2.5 text-[11px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0] sm:min-h-[34px]"
+                              >
+                                <MessageSquareMore className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Kirim WA</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setActiveReceiptId(rcp.id)}
+                                className="inline-flex min-h-[44px] items-center gap-1 rounded-[6px] border border-[#0c0a08] bg-[#ffffff] px-2.5 text-[11px] text-[#0c0a08] transition-colors hover:bg-[#1a1919] hover:text-[#ffffff] sm:min-h-[34px]"
+                              >
+                                <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                Kuitansi
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -2414,6 +2436,17 @@ export default function OperationsPage({
           receipt={activeReceipt}
           onClose={() => setActiveReceiptId(null)}
           onShowToast={showToast}
+        />
+      )}
+
+      {/* Modal Pratinjau Kirim Kuitansi Digital ke WhatsApp */}
+      {waReceipt && (
+        <ReceiptWhatsAppModal
+          receipt={waReceipt}
+          tenantPhone={waReceiptPhone}
+          kostProfile={kostProfile}
+          onClose={() => setWaReceiptId(null)}
+          onNotify={showToast}
         />
       )}
 

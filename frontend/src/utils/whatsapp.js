@@ -31,13 +31,13 @@ export function validateWhatsAppNumber(rawPhone) {
     };
   }
 
-  if (normalized.length < 9) {
+  if (normalized.length < 10) {
     return {
       raw,
       normalized,
       isEmpty: false,
       isValid: false,
-      reason: 'Format nomor WhatsApp belum lengkap untuk tautan wa.me (minimal 9 digit dengan kode 62).',
+      reason: 'Nomor WhatsApp belum valid untuk tautan wa.me (minimal 10 digit dengan kode negara 62).',
     };
   }
 

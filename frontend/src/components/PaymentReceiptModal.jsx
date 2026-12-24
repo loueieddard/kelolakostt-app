@@ -1,69 +1,56 @@
-import React, { useEffect } from 'react';
-import { X, Copy, Printer, CheckCircle2, Building2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { X, MessageSquareMore, Printer, CheckCircle2, Building2 } from 'lucide-react';
 import {
-  buildReceiptWhatsAppSummary,
   DEFAULT_KOST_PROFILE,
   numberToTerbilangId,
 } from '../engine/kostEngine';
 import { useKost } from '../context/KostContext';
 import { formatRp } from '../utils/formatters';
-
-async function copyToClipboardSafe(text) {
-  if (navigator.clipboard && window.isSecureContext) {
-    await navigator.clipboard.writeText(text);
-    return;
-  }
-  const textarea = document.createElement('textarea');
-  textarea.value = text;
-  textarea.style.position = 'fixed';
-  textarea.style.opacity = '0';
-  document.body.appendChild(textarea);
-  textarea.focus();
-  textarea.select();
-  document.execCommand('copy');
-  document.body.removeChild(textarea);
-}
+import ReceiptWhatsAppModal from './ReceiptWhatsAppModal';
 
 export default function PaymentReceiptModal({ receipt, onClose, onShowToast }) {
-  const { kostProfile } = useKost();
+  const { kostProfile, tenants } = useKost();
   const profile = kostProfile || DEFAULT_KOST_PROFILE;
+  const [isWaModalOpen, setIsWaModalOpen] = useState(false);
+
+  const resolvedTenantPhone = useMemo(() => {
+    if (!receipt) return '';
+    if (receipt.tenantPhone) return receipt.tenantPhone;
+    const matchedTenant = tenants?.find((t) => t.id === receipt.tenantId);
+    return matchedTenant?.phone || '';
+  }, [receipt, tenants]);
 
   useEffect(() => {
+    setIsWaModalOpen(false);
+  }, [receipt?.id]);
+
+  useEffect(() => {
+    if (isWaModalOpen) return undefined;
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  }, [onClose, isWaModalOpen]);
 
   if (!receipt) return null;
 
   const terbilangText = numberToTerbilangId(receipt.totalPaid);
-
-  const handleCopyWaSummary = async () => {
-    const text = buildReceiptWhatsAppSummary(receipt, profile);
-    if (!text) return;
-    try {
-      await copyToClipboardSafe(text);
-      onShowToast?.(
-        'success',
-        `Ringkasan kuitansi ${receipt.receiptNumber} berhasil disalin untuk WhatsApp.`
-      );
-    } catch {
-      onShowToast?.('error', 'Gagal menyalin ringkasan kuitansi ke clipboard.');
-    }
-  };
 
   const handlePrintReceipt = () => {
     window.print();
   };
 
   return (
+    <>
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4 print:static print:block print:bg-transparent print:p-0"
       role="dialog"
       aria-modal="true"
       aria-labelledby="receiptModalTitle"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isWaModalOpen) onClose();
+      }}
     >
       <div className="w-full max-w-xl overflow-hidden rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] print:max-w-none print:rounded-none print:border-2 print:border-[#0c0a08]">
         {/* Top Modal Bar (Hidden on Print) */}
@@ -235,11 +222,11 @@ export default function PaymentReceiptModal({ receipt, onClose, onShowToast }) {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={handleCopyWaSummary}
+              onClick={() => setIsWaModalOpen(true)}
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] border border-[#0c0a08] bg-[#ffffff] px-3.5 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0]"
             >
-              <Copy className="h-3.5 w-3.5 text-[#0c0a08]" aria-hidden="true" />
-              Salin Ringkasan ke WA
+              <MessageSquareMore className="h-3.5 w-3.5 text-[#0c0a08]" aria-hidden="true" />
+              <span>Kirim WA</span>
             </button>
 
             <button
@@ -254,5 +241,16 @@ export default function PaymentReceiptModal({ receipt, onClose, onShowToast }) {
         </div>
       </div>
     </div>
+
+    {isWaModalOpen && (
+      <ReceiptWhatsAppModal
+        receipt={receipt}
+        tenantPhone={resolvedTenantPhone}
+        kostProfile={profile}
+        onClose={() => setIsWaModalOpen(false)}
+        onNotify={onShowToast}
+      />
+    )}
+    </>
   );
 }
