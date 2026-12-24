@@ -435,62 +435,264 @@ export function generateFinancialStatements(journals = [], periodFilter = 'ALL')
 }
 
 /* ============================================================================
-   EKSPOR EXCEL ASLI (.XLSX) MULTI-SHEET DENGAN FORMAT ANGKA RUPIAH & LEBAR KOLOM
+   EKSPOR EXCEL (.XLSX) MULTI-SHEET DENGAN STYLING EDITORIAL RAMP (EXCELJS)
    ============================================================================ */
-const IDR_EXCEL_NUM_FMT = '"Rp "#,##0;-"Rp "#,##0;"Rp "0';
-const PCT_EXCEL_NUM_FMT = '0.0%';
+const RAMP_XLSX = {
+  ink: 'FF0C0A08',
+  obsidian: 'FF1A1919',
+  paper: 'FFFFFFFF',
+  zebra: 'FFF9FAFB',
+  bone: 'FFF4F2F0',
+  ash: 'FF6D6C6B',
+  hairline: 'FFE5E7EB',
+  highlighter: 'FFE4F222',
+  fontFamily: 'Calibri',
+  currencyFmt: '"Rp" #,##0;-"Rp" #,##0;"Rp" 0',
+  percentFmt: '0.0%',
+};
 
-function applySheetFormatting(XLSX, worksheet, rows, { currencyColumns = [], percentCells = [], minColWidths = [] }) {
-  const range = XLSX.utils.decode_range(worksheet['!ref'] || 'A1:A1');
-  const currencySet = new Set(currencyColumns);
-  const percentKeySet = new Set(percentCells.map(([r, c]) => `${r}:${c}`));
+const THIN_HAIRLINE_EDGE = { style: 'thin', color: { argb: RAMP_XLSX.hairline } };
+const THIN_INK_EDGE = { style: 'thin', color: { argb: RAMP_XLSX.ink } };
+const MEDIUM_INK_EDGE = { style: 'medium', color: { argb: RAMP_XLSX.ink } };
+const DOUBLE_INK_EDGE = { style: 'double', color: { argb: RAMP_XLSX.ink } };
 
-  for (let r = range.s.r; r <= range.e.r; r += 1) {
-    for (let c = range.s.c; c <= range.e.c; c += 1) {
-      const addr = XLSX.utils.encode_cell({ r, c });
-      const cell = worksheet[addr];
-      if (!cell || cell.t !== 'n') continue;
+function solidFill(argb) {
+  return {
+    type: 'pattern',
+    pattern: 'solid',
+    fgColor: { argb },
+  };
+}
 
-      if (percentKeySet.has(`${r}:${c}`)) {
-        cell.z = PCT_EXCEL_NUM_FMT;
-      } else if (currencySet.has(c)) {
-        cell.z = IDR_EXCEL_NUM_FMT;
+function estimateWrappedRowHeight(values, colWidths, wrapColIndices = [], minHeight = 22) {
+  let maxLines = 1;
+  for (const colIdx of wrapColIndices) {
+    const raw = values[colIdx];
+    if (raw === null || raw === undefined) continue;
+    const text = String(raw);
+    const width = Math.max(12, (colWidths[colIdx] || 24) - 4);
+    const paragraphs = text.split('\n');
+    let totalLines = 0;
+    for (const p of paragraphs) {
+      totalLines += Math.max(1, Math.ceil(p.length / width));
+    }
+    if (totalLines > maxLines) maxLines = totalLines;
+  }
+  return maxLines > 1 ? Math.max(minHeight, maxLines * 15 + 8) : minHeight;
+}
+
+function buildStyledSheet(
+  workbook,
+  {
+    name,
+    bannerTitle,
+    metadataRows,
+    headers,
+    colWidths,
+    currencyColIndices = [],
+    wrapColIndices = [],
+    tableRows,
+  }
+) {
+  const sheet = workbook.addWorksheet(name, {
+    pageSetup: {
+      orientation: headers.length >= 4 ? 'landscape' : 'portrait',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+    },
+  });
+
+  const colCount = headers.length;
+  const currencySet = new Set(currencyColIndices);
+  const wrapSet = new Set(wrapColIndices);
+
+  sheet.columns = colWidths.map((width) => ({ width }));
+
+  // 1. Banner Judul (Baris 1): merge selebar tabel, 14pt bold, #0c0a08 bg, #ffffff text, height 30
+  const bannerRow = sheet.addRow([bannerTitle]);
+  bannerRow.height = 30;
+  sheet.mergeCells(1, 1, 1, colCount);
+  for (let c = 1; c <= colCount; c += 1) {
+    const cell = bannerRow.getCell(c);
+    cell.fill = solidFill(RAMP_XLSX.ink);
+    cell.font = {
+      name: RAMP_XLSX.fontFamily,
+      size: 14,
+      bold: true,
+      color: { argb: RAMP_XLSX.paper },
+    };
+    cell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+  }
+
+  // 2. Blok Metadata (#f4f2f0 bg, label 10pt bold #6d6c6b, nilai 10pt #0c0a08)
+  for (const [label, value] of metadataRows) {
+    const row = sheet.addRow([label, value]);
+    const rowNum = row.number;
+    row.height = 20;
+    if (colCount > 2) {
+      sheet.mergeCells(rowNum, 2, rowNum, colCount);
+    }
+
+    for (let c = 1; c <= colCount; c += 1) {
+      const cell = row.getCell(c);
+      cell.fill = solidFill(RAMP_XLSX.bone);
+      cell.border = {
+        top: THIN_HAIRLINE_EDGE,
+        bottom: THIN_HAIRLINE_EDGE,
+        left: c === 1 ? THIN_HAIRLINE_EDGE : undefined,
+        right: c === colCount ? THIN_HAIRLINE_EDGE : undefined,
+      };
+      if (c === 1) {
+        cell.font = {
+          name: RAMP_XLSX.fontFamily,
+          size: 10,
+          bold: true,
+          color: { argb: RAMP_XLSX.ash },
+        };
+        cell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+      } else if (c === 2) {
+        cell.font = {
+          name: RAMP_XLSX.fontFamily,
+          size: 10,
+          bold: false,
+          color: { argb: RAMP_XLSX.ink },
+        };
+        cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
       }
     }
   }
 
-  const colCount = Math.max(
-    minColWidths.length,
-    rows.reduce((max, row) => Math.max(max, Array.isArray(row) ? row.length : 0), 0)
-  );
+  // Baris pemisah tipis antara blok metadata dan tabel utama
+  const spacerRow = sheet.addRow([]);
+  spacerRow.height = 10;
 
-  const cols = [];
-  for (let c = 0; c < colCount; c += 1) {
-    let maxLen = minColWidths[c] || 12;
-    for (let r = 1; r < rows.length; r += 1) {
-      const row = rows[r];
-      const val = Array.isArray(row) ? row[c] : undefined;
-      if (val === null || val === undefined) continue;
-      if (typeof val === 'number') {
-        const formattedLen = `Rp ${Math.abs(Math.round(val)).toLocaleString('id-ID')}`.length + 4;
-        if (formattedLen > maxLen) maxLen = formattedLen;
+  // 3. Header Tabel (#1a1919 bg, putih bold, height 24, border bawah tebal)
+  const headerRow = sheet.addRow(headers);
+  const headerRowNumber = headerRow.number;
+  headerRow.height = 24;
+  for (let c = 1; c <= colCount; c += 1) {
+    const cell = headerRow.getCell(c);
+    cell.fill = solidFill(RAMP_XLSX.obsidian);
+    cell.font = {
+      name: RAMP_XLSX.fontFamily,
+      size: 10,
+      bold: true,
+      color: { argb: RAMP_XLSX.paper },
+    };
+    cell.alignment = {
+      vertical: 'middle',
+      horizontal: currencySet.has(c - 1) ? 'right' : 'left',
+      wrapText: true,
+    };
+    cell.border = {
+      top: THIN_INK_EDGE,
+      left: THIN_INK_EDGE,
+      right: THIN_INK_EDGE,
+      bottom: MEDIUM_INK_EDGE,
+    };
+  }
+
+  // 4. Baris Data, Section, Subtotal, Total, dan Audit
+  let zebraIndex = 0;
+  for (const rowSpec of tableRows) {
+    const { values, kind = 'data', percentColIndex = -1 } = rowSpec;
+    const paddedValues = Array.from({ length: colCount }, (_, idx) =>
+      values[idx] === undefined ? '' : values[idx]
+    );
+    const row = sheet.addRow(paddedValues);
+
+    const isSection = kind === 'section';
+    const isSubtotal = kind === 'subtotal';
+    const isTotal = kind === 'total';
+    const isAudit = kind === 'audit';
+
+    let fillArgb = RAMP_XLSX.paper;
+    if (isAudit) {
+      fillArgb = RAMP_XLSX.highlighter;
+    } else if (isSection || isSubtotal || isTotal) {
+      fillArgb = RAMP_XLSX.bone;
+    } else {
+      fillArgb = zebraIndex % 2 === 0 ? RAMP_XLSX.paper : RAMP_XLSX.zebra;
+      zebraIndex += 1;
+    }
+
+    const baseHeight = isTotal ? 25 : isAudit ? 24 : isSubtotal ? 23 : isSection ? 22 : 21;
+    row.height = estimateWrappedRowHeight(paddedValues, colWidths, wrapColIndices, baseHeight);
+
+    for (let c = 1; c <= colCount; c += 1) {
+      const colIdx = c - 1;
+      const cell = row.getCell(c);
+      const isCurrency = currencySet.has(colIdx) && typeof cell.value === 'number';
+      const isPercent = colIdx === percentColIndex && typeof cell.value === 'number';
+
+      cell.fill = solidFill(fillArgb);
+      cell.font = {
+        name: RAMP_XLSX.fontFamily,
+        size: isTotal ? 10.5 : isSection ? 9.5 : 10,
+        bold: isSection || isSubtotal || isTotal || isAudit,
+        color: { argb: isSection ? RAMP_XLSX.ash : RAMP_XLSX.ink },
+      };
+
+      if (isPercent) {
+        cell.numFmt = RAMP_XLSX.percentFmt;
+      } else if (isCurrency) {
+        cell.numFmt = RAMP_XLSX.currencyFmt;
+      }
+
+      cell.alignment = {
+        vertical: 'middle',
+        horizontal: isCurrency || isPercent || currencySet.has(colIdx) ? 'right' : 'left',
+        wrapText: wrapSet.has(colIdx) || isSection,
+      };
+
+      if (isTotal || isAudit) {
+        cell.border = {
+          top: THIN_INK_EDGE,
+          bottom: DOUBLE_INK_EDGE,
+          left: isAudit ? THIN_INK_EDGE : THIN_HAIRLINE_EDGE,
+          right: isAudit ? THIN_INK_EDGE : THIN_HAIRLINE_EDGE,
+        };
+      } else if (isSubtotal) {
+        cell.border = {
+          top: THIN_INK_EDGE,
+          bottom: THIN_HAIRLINE_EDGE,
+          left: THIN_HAIRLINE_EDGE,
+          right: THIN_HAIRLINE_EDGE,
+        };
       } else {
-        const strLen = String(val).length + 3;
-        if (strLen > maxLen) maxLen = strLen;
+        cell.border = {
+          top: THIN_HAIRLINE_EDGE,
+          bottom: THIN_HAIRLINE_EDGE,
+          left: THIN_HAIRLINE_EDGE,
+          right: THIN_HAIRLINE_EDGE,
+        };
       }
     }
-    cols.push({ wch: Math.min(Math.max(maxLen, minColWidths[c] || 12), 72) });
   }
 
-  worksheet['!cols'] = cols;
-  if (colCount > 1) {
-    worksheet['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: colCount - 1 } }];
-  }
-  return worksheet;
+  const lastTableRowNumber = sheet.rowCount;
+
+  // Auto-filter pada baris header tabel
+  sheet.autoFilter = {
+    from: { row: headerRowNumber, column: 1 },
+    to: { row: lastTableRowNumber, column: colCount },
+  };
+
+  // Sembunyikan gridlines bawaan + freeze header tabel agar rapi saat digulir & dicetak
+  sheet.views = [
+    {
+      state: 'frozen',
+      ySplit: headerRowNumber,
+      showGridLines: false,
+    },
+  ];
+
+  return sheet;
 }
 
 export function buildFinancialReportWorkbook(
-  XLSX,
+  ExcelJS,
   statementBundle,
   balanceSheet = null,
   kostProfile = null
@@ -504,196 +706,338 @@ export function buildFinancialReportWorkbook(
   const ownerName = kostProfile?.ownerName || 'Pemilik Kos';
   const exportDate = getTodayYmd();
 
-  const workbook = XLSX.utils.book_new();
-  workbook.Props = {
-    Title: `Laporan Keuangan ${kostName}`,
-    Subject: `Laporan Keuangan Akrual & Arus Kas (${periodLabel})`,
-    Author: ownerName,
-    Company: kostName,
-  };
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = ownerName;
+  workbook.lastModifiedBy = 'KELOLAKOSTT';
+  workbook.created = new Date();
+  workbook.modified = new Date();
+  workbook.title = `Laporan Keuangan ${kostName}`;
+  workbook.subject = `Laporan Keuangan Akrual & Arus Kas (${periodLabel})`;
+  workbook.company = kostName;
 
   /* --------------------------------------------------------------------------
-     SHEET 1: Laba Rugi
+     SHEET 1: Laba Rugi (Kode Akun | Komponen | Nominal (Rp))
      -------------------------------------------------------------------------- */
-  const incomeRows = [
-    [`${kostName.toUpperCase()} : LAPORAN LABA RUGI (BASIS AKRUAL)`],
-    ['Nama Kos', kostName, null],
-    ['Alamat & Kontak', `${kostAddress} | Telp/WA: ${kostPhone}`, null],
-    ['Pemilik / Pengelola', ownerName, null],
-    ['Periode Laporan', periodLabel, null],
-    ['Tanggal Ekspor', exportDate, null],
-    ['Status Rekonsiliasi', reconciliation.badgeLabel, null],
-    [],
-    ['Kode Akun', 'Komponen', 'Nominal (Rp)'],
-    ...incomeStatement.revenues.map((r) => [r.code, r.name, roundIdr(r.amount)]),
-    ['', 'Total Pendapatan Akrual', roundIdr(incomeStatement.totalRevenue)],
-    ...incomeStatement.cashOperatingExpenses.map((e) => [e.code, e.name, -roundIdr(e.amount)]),
-    ['', 'Subtotal Beban Operasional Tunai', -roundIdr(incomeStatement.totalCashOperatingExpenses)],
-    ['504', 'Beban Penyusutan Aset Kos (Non-Kas)', -roundIdr(incomeStatement.depreciationExpense)],
-    ['', 'Total Beban Akrual', -roundIdr(incomeStatement.totalExpenses)],
-    ['', 'LABA (RUGI) BERSIH AKRUAL', roundIdr(incomeStatement.netIncome)],
-    ['', 'Net Operating Margin (%)', Number(incomeStatement.operatingMarginPercent || 0) / 100],
-  ];
-
-  const incomeMarginRowIndex = incomeRows.length - 1;
-  const incomeSheet = applySheetFormatting(
-    XLSX,
-    XLSX.utils.aoa_to_sheet(incomeRows),
-    incomeRows,
-    {
-      currencyColumns: [2],
-      percentCells: [[incomeMarginRowIndex, 2]],
-      minColWidths: [20, 46, 24],
-    }
-  );
-  XLSX.utils.book_append_sheet(workbook, incomeSheet, 'Laba Rugi');
+  buildStyledSheet(workbook, {
+    name: 'Laba Rugi',
+    bannerTitle: `${kostName.toUpperCase()} : LAPORAN LABA RUGI (BASIS AKRUAL)`,
+    metadataRows: [
+      ['Nama Kos', `${kostName} (${kostAddress})`],
+      ['Pengelola & Kontak', `${ownerName} | Telp/WA: ${kostPhone}`],
+      ['Periode Laporan', periodLabel],
+      ['Tanggal Ekspor', exportDate],
+      ['Status Rekonsiliasi', reconciliation.badgeLabel],
+    ],
+    headers: ['Kode Akun', 'Komponen', 'Nominal (Rp)'],
+    colWidths: [18, 50, 24],
+    currencyColIndices: [2],
+    wrapColIndices: [1],
+    tableRows: [
+      { kind: 'section', values: ['', 'PENDAPATAN AKRUAL (DIAKUI)', ''] },
+      ...incomeStatement.revenues.map((r) => ({
+        kind: 'data',
+        values: [r.code, r.name, roundIdr(r.amount)],
+      })),
+      {
+        kind: 'subtotal',
+        values: ['', 'Total Pendapatan Akrual', roundIdr(incomeStatement.totalRevenue)],
+      },
+      { kind: 'section', values: ['', 'BEBAN OPERASIONAL TUNAI (AKUN 501-503)', ''] },
+      ...incomeStatement.cashOperatingExpenses.map((e) => ({
+        kind: 'data',
+        values: [e.code, e.name, -roundIdr(e.amount)],
+      })),
+      {
+        kind: 'subtotal',
+        values: [
+          '',
+          'Subtotal Beban Operasional Tunai',
+          -roundIdr(incomeStatement.totalCashOperatingExpenses),
+        ],
+      },
+      { kind: 'section', values: ['', 'BEBAN NON-KAS (PENYUSUTAN ASET)', ''] },
+      {
+        kind: 'data',
+        values: [
+          '504',
+          'Beban Penyusutan Aset Kos (Non-Kas)',
+          -roundIdr(incomeStatement.depreciationExpense),
+        ],
+      },
+      {
+        kind: 'subtotal',
+        values: ['', 'Total Beban Akrual', -roundIdr(incomeStatement.totalExpenses)],
+      },
+      {
+        kind: 'total',
+        values: ['', 'LABA (RUGI) BERSIH AKRUAL', roundIdr(incomeStatement.netIncome)],
+      },
+      {
+        kind: 'data',
+        percentColIndex: 2,
+        values: [
+          'RASIO',
+          'Net Operating Margin (%)',
+          Number(incomeStatement.operatingMarginPercent || 0) / 100,
+        ],
+      },
+    ],
+  });
 
   /* --------------------------------------------------------------------------
      SHEET 2: Jembatan Akrual-Kas
+     (Akun Terkait | Komponen Penyesuaian | Dampak Kas (Rp) | Penjelasan)
      -------------------------------------------------------------------------- */
-  const bridgeRows = [
-    [`${kostName.toUpperCase()} : JEMBATAN REKONSILIASI LABA AKRUAL VS KAS`],
-    ['Nama Kos', kostName, null, null],
-    ['Periode Laporan', periodLabel, null, null],
-    ['Tanggal Ekspor', exportDate, null, null],
-    ['Status Rekonsiliasi', reconciliation.badgeLabel, null, null],
-    [],
-    ['Akun Terkait', 'Komponen Penyesuaian', 'Dampak Kas (Rp)', 'Penjelasan'],
-    [
-      'Laba Rugi',
-      'Laba Bersih Akrual (Titik Awal)',
-      roundIdr(accrualToCashBridge.startingAccrualNetIncome),
-      'Laba berdasarkan prinsip akuntansi akrual',
+  buildStyledSheet(workbook, {
+    name: 'Jembatan Akrual-Kas',
+    bannerTitle: `${kostName.toUpperCase()} : JEMBATAN REKONSILIASI LABA AKRUAL VS KAS`,
+    metadataRows: [
+      ['Nama Kos', kostName],
+      ['Periode Laporan', periodLabel],
+      ['Tanggal Ekspor', exportDate],
+      ['Status Rekonsiliasi', reconciliation.badgeLabel],
     ],
-    ...accrualToCashBridge.adjustments.map((adj) => [
-      adj.accountCode,
-      `(${adj.direction}) ${adj.label}`,
-      roundIdr(adj.amount),
-      adj.ownerExplanation,
-    ]),
-    [
-      '101',
-      'ARUS KAS BERSIH DARI AKTIVITAS OPERASI',
-      roundIdr(accrualToCashBridge.netOperatingCashFlow),
-      'Hasil rekonsiliasi metode tidak langsung',
+    headers: ['Akun Terkait', 'Komponen Penyesuaian', 'Dampak Kas (Rp)', 'Penjelasan'],
+    colWidths: [18, 44, 24, 58],
+    currencyColIndices: [2],
+    wrapColIndices: [1, 3],
+    tableRows: [
+      {
+        kind: 'subtotal',
+        values: [
+          'Laba Rugi',
+          'Laba Bersih Akrual (Titik Awal)',
+          roundIdr(accrualToCashBridge.startingAccrualNetIncome),
+          'Laba berdasarkan prinsip akuntansi akrual pada periode laporan.',
+        ],
+      },
+      ...accrualToCashBridge.adjustments.map((adj) => ({
+        kind: 'data',
+        values: [
+          adj.accountCode,
+          `(${adj.direction}) ${adj.label}`,
+          roundIdr(adj.amount),
+          adj.ownerExplanation,
+        ],
+      })),
+      {
+        kind: 'total',
+        values: [
+          '101',
+          'ARUS KAS BERSIH DARI AKTIVITAS OPERASI',
+          roundIdr(accrualToCashBridge.netOperatingCashFlow),
+          'Hasil rekonsiliasi arus kas operasi metode tidak langsung.',
+        ],
+      },
+      {
+        kind: 'data',
+        values: [
+          '101',
+          'Mutasi Kas Operasional Buku Besar (Akun 101)',
+          roundIdr(accrualToCashBridge.actualOperatingCashDelta),
+          'Mutasi aktual kas aktivitas operasi tercatat di buku besar Akun 101.',
+        ],
+      },
+      {
+        kind: 'audit',
+        values: [
+          'AUDIT',
+          'Selisih Rekonsiliasi Jembatan (BALANCE CHECK)',
+          roundIdr(accrualToCashBridge.bridgeDifference),
+          accrualToCashBridge.isBridgeReconciled
+            ? 'Rekonsiliasi Akrual-Kas klir (Selisih Rp 0).'
+            : 'Terdapat selisih rekonsiliasi yang perlu diperiksa.',
+        ],
+      },
     ],
-    [
-      '101',
-      'Mutasi Kas Operasional Buku Besar (Akun 101)',
-      roundIdr(accrualToCashBridge.actualOperatingCashDelta),
-      'Mutasi aktual kas operasi pada buku besar Akun 101',
-    ],
-    [
-      'AUDIT',
-      'Selisih Rekonsiliasi Jembatan',
-      roundIdr(accrualToCashBridge.bridgeDifference),
-      accrualToCashBridge.isBridgeReconciled
-        ? 'Rekonsiliasi klir (selisih Rp 0)'
-        : 'Terdapat selisih rekonsiliasi yang perlu diperiksa',
-    ],
-  ];
-
-  const bridgeSheet = applySheetFormatting(
-    XLSX,
-    XLSX.utils.aoa_to_sheet(bridgeRows),
-    bridgeRows,
-    {
-      currencyColumns: [2],
-      minColWidths: [18, 46, 24, 68],
-    }
-  );
-  XLSX.utils.book_append_sheet(workbook, bridgeSheet, 'Jembatan Akrual-Kas');
+  });
 
   /* --------------------------------------------------------------------------
-     SHEET 3: Arus Kas
+     SHEET 3: Arus Kas (Akun Lawan | Kategori Arus Kas | Nominal (Rp))
      -------------------------------------------------------------------------- */
-  const cashFlowRows = [
-    [`${kostName.toUpperCase()} : LAPORAN ARUS KAS (METODE LANGSUNG)`],
-    ['Nama Kos', kostName, null],
-    ['Periode Laporan', periodLabel, null],
-    ['Tanggal Ekspor', exportDate, null],
-    ['Status Rekonsiliasi', reconciliation.badgeLabel, null],
-    [],
-    ['Akun Lawan', 'Kategori Arus Kas', 'Nominal (Rp)'],
-    ['', 'ARUS KAS MASUK OPERASI', null],
-    ...cashFlowStatement.operatingInflows.map((i) => [i.code, i.label, roundIdr(i.amount)]),
-    ['', 'Total Arus Kas Masuk Operasi', roundIdr(cashFlowStatement.totalOperatingInflow)],
-    [],
-    ['', 'ARUS KAS KELUAR OPERASI', null],
-    ...cashFlowStatement.operatingOutflows.map((o) => [o.code, o.label, -roundIdr(o.amount)]),
-    ['', 'Total Arus Kas Keluar Operasi', -roundIdr(cashFlowStatement.totalOperatingOutflow)],
-    [],
-    ['', 'Arus Kas Bersih Aktivitas Operasi', roundIdr(cashFlowStatement.netOperatingCashFlow)],
-    ['103', 'Arus Kas Bersih Aktivitas Investasi', roundIdr(cashFlowStatement.investing.net)],
-    ['301 / 302', 'Arus Kas Bersih Aktivitas Pendanaan', roundIdr(cashFlowStatement.financing.net)],
-    ['', 'Kenaikan / (Penurunan) Kas Bersih Periode', roundIdr(cashFlowStatement.netCashChange)],
-    ['101', 'Saldo Kas Awal Periode', roundIdr(cashFlowStatement.openingCashBalance)],
-    ['101', 'SALDO KAS AKHIR PERIODE', roundIdr(cashFlowStatement.endingCashBalance)],
-    ['101', 'Saldo Buku Besar Akun 101', roundIdr(cashFlowStatement.ledgerAccount101Balance)],
-    ['AUDIT', 'Selisih Saldo Kas vs Buku Besar', roundIdr(cashFlowStatement.cashLedgerDifference)],
-  ];
-
-  const cashFlowSheet = applySheetFormatting(
-    XLSX,
-    XLSX.utils.aoa_to_sheet(cashFlowRows),
-    cashFlowRows,
-    {
-      currencyColumns: [2],
-      minColWidths: [18, 52, 24],
-    }
-  );
-  XLSX.utils.book_append_sheet(workbook, cashFlowSheet, 'Arus Kas');
+  buildStyledSheet(workbook, {
+    name: 'Arus Kas',
+    bannerTitle: `${kostName.toUpperCase()} : LAPORAN ARUS KAS (METODE LANGSUNG)`,
+    metadataRows: [
+      ['Nama Kos', kostName],
+      ['Periode Laporan', periodLabel],
+      ['Tanggal Ekspor', exportDate],
+      ['Status Rekonsiliasi', reconciliation.badgeLabel],
+    ],
+    headers: ['Akun Lawan', 'Kategori Arus Kas', 'Nominal (Rp)'],
+    colWidths: [18, 52, 24],
+    currencyColIndices: [2],
+    wrapColIndices: [1],
+    tableRows: [
+      { kind: 'section', values: ['', 'ARUS KAS MASUK OPERASI', ''] },
+      ...cashFlowStatement.operatingInflows.map((i) => ({
+        kind: 'data',
+        values: [i.code, i.label, roundIdr(i.amount)],
+      })),
+      {
+        kind: 'subtotal',
+        values: ['', 'Total Arus Kas Masuk Operasi', roundIdr(cashFlowStatement.totalOperatingInflow)],
+      },
+      { kind: 'section', values: ['', 'ARUS KAS KELUAR OPERASI', ''] },
+      ...cashFlowStatement.operatingOutflows.map((o) => ({
+        kind: 'data',
+        values: [o.code, o.label, -roundIdr(o.amount)],
+      })),
+      {
+        kind: 'subtotal',
+        values: [
+          '',
+          'Total Arus Kas Keluar Operasi',
+          -roundIdr(cashFlowStatement.totalOperatingOutflow),
+        ],
+      },
+      {
+        kind: 'total',
+        values: [
+          '',
+          'ARUS KAS BERSIH AKTIVITAS OPERASI',
+          roundIdr(cashFlowStatement.netOperatingCashFlow),
+        ],
+      },
+      {
+        kind: 'data',
+        values: ['103', 'Arus Kas Bersih Aktivitas Investasi', roundIdr(cashFlowStatement.investing.net)],
+      },
+      {
+        kind: 'data',
+        values: [
+          '301 / 302',
+          'Arus Kas Bersih Aktivitas Pendanaan',
+          roundIdr(cashFlowStatement.financing.net),
+        ],
+      },
+      {
+        kind: 'subtotal',
+        values: [
+          '',
+          'Kenaikan / (Penurunan) Kas Bersih Periode',
+          roundIdr(cashFlowStatement.netCashChange),
+        ],
+      },
+      {
+        kind: 'data',
+        values: ['101', 'Saldo Kas Awal Periode', roundIdr(cashFlowStatement.openingCashBalance)],
+      },
+      {
+        kind: 'total',
+        values: ['101', 'SALDO KAS AKHIR PERIODE', roundIdr(cashFlowStatement.endingCashBalance)],
+      },
+      {
+        kind: 'data',
+        values: [
+          '101',
+          'Saldo Buku Besar Akun 101',
+          roundIdr(cashFlowStatement.ledgerAccount101Balance),
+        ],
+      },
+      {
+        kind: 'audit',
+        values: [
+          'AUDIT',
+          'Selisih Saldo Kas vs Buku Besar Akun 101',
+          roundIdr(cashFlowStatement.cashLedgerDifference),
+        ],
+      },
+    ],
+  });
 
   /* --------------------------------------------------------------------------
-     SHEET 4: Neraca (jika tersedia)
+     SHEET 4: Neraca (Kelompok | Kode Akun | Nama Akun | Nominal (Rp))
      -------------------------------------------------------------------------- */
   if (balanceSheet) {
     const assetsList = Array.isArray(balanceSheet.assets) ? balanceSheet.assets : [];
     const liabilitiesList = Array.isArray(balanceSheet.liabilities) ? balanceSheet.liabilities : [];
     const equity = balanceSheet.equity || {};
 
-    const balanceRows = [
-      [`${kostName.toUpperCase()} : NERACA POSISI KEUANGAN (BALANCE SHEET)`],
-      ['Nama Kos', kostName, null, null],
-      ['Tanggal Neraca', exportDate, null, null],
-      ['Status Neraca', balanceSheet.statusLabel || '-', null, null],
-      [],
-      ['Kelompok', 'Kode Akun', 'Nama Akun', 'Nominal (Rp)'],
-      ...assetsList.map((acc) => [
-        'ASET',
-        acc.code,
-        acc.isContra ? `${acc.name} (Kontra Aset)` : acc.name,
-        acc.isContra ? -roundIdr(acc.balance) : roundIdr(acc.balance),
-      ]),
-      ['ASET', '', 'TOTAL ASET', roundIdr(balanceSheet.totalAssets)],
-      [],
-      ...liabilitiesList.map((acc) => ['LIABILITAS', acc.code, acc.name, roundIdr(acc.balance)]),
-      ['LIABILITAS', '', 'Subtotal Liabilitas', roundIdr(balanceSheet.totalLiabilities)],
-      [],
-      ['EKUITAS', '301', 'Modal Pemilik', roundIdr(equity.ownerCapital)],
-      ['EKUITAS', '-', 'Laba Bersih Periode Berjalan', roundIdr(equity.currentPeriodNetIncome)],
-      ['EKUITAS', '302', 'Prive Pemilik (Kontra Ekuitas)', -roundIdr(equity.drawings)],
-      ['EKUITAS', '', 'Subtotal Ekuitas Akhir', roundIdr(equity.endingEquity)],
-      [],
-      [
-        'LIABILITAS & EKUITAS',
-        '',
-        'TOTAL LIABILITAS + EKUITAS',
-        roundIdr(balanceSheet.totalLiabilitiesAndEquity),
+    buildStyledSheet(workbook, {
+      name: 'Neraca',
+      bannerTitle: `${kostName.toUpperCase()} : NERACA POSISI KEUANGAN (BALANCE SHEET)`,
+      metadataRows: [
+        ['Nama Kos', kostName],
+        ['Tanggal Neraca', exportDate],
+        ['Periode Acuan', periodLabel],
+        ['Status Neraca', balanceSheet.statusLabel || '-'],
       ],
-      ['AUDIT', '-', balanceSheet.statusLabel || 'Status Neraca', roundIdr(balanceSheet.difference)],
-    ];
-
-    const balanceSheetWs = applySheetFormatting(
-      XLSX,
-      XLSX.utils.aoa_to_sheet(balanceRows),
-      balanceRows,
-      {
-        currencyColumns: [3],
-        minColWidths: [22, 14, 46, 24],
-      }
-    );
-    XLSX.utils.book_append_sheet(workbook, balanceSheetWs, 'Neraca');
+      headers: ['Kelompok', 'Kode Akun', 'Nama Akun', 'Nominal (Rp)'],
+      colWidths: [22, 14, 46, 24],
+      currencyColIndices: [3],
+      wrapColIndices: [2],
+      tableRows: [
+        { kind: 'section', values: ['ASET', '', 'POSISI ASET (AKTIVA)', ''] },
+        ...assetsList.map((acc) => ({
+          kind: 'data',
+          values: [
+            'ASET',
+            acc.code,
+            acc.isContra ? `${acc.name} (Kontra Aset)` : acc.name,
+            acc.isContra ? -roundIdr(acc.balance) : roundIdr(acc.balance),
+          ],
+        })),
+        {
+          kind: 'total',
+          values: ['ASET', '', 'TOTAL ASET', roundIdr(balanceSheet.totalAssets)],
+        },
+        { kind: 'section', values: ['LIABILITAS', '', 'POSISI LIABILITAS (KEWAJIBAN)', ''] },
+        ...liabilitiesList.map((acc) => ({
+          kind: 'data',
+          values: ['LIABILITAS', acc.code, acc.name, roundIdr(acc.balance)],
+        })),
+        {
+          kind: 'subtotal',
+          values: ['LIABILITAS', '', 'Subtotal Liabilitas', roundIdr(balanceSheet.totalLiabilities)],
+        },
+        { kind: 'section', values: ['EKUITAS', '', 'POSISI EKUITAS PEMILIK', ''] },
+        {
+          kind: 'data',
+          values: ['EKUITAS', '301', 'Modal Pemilik', roundIdr(equity.ownerCapital)],
+        },
+        {
+          kind: 'data',
+          values: [
+            'EKUITAS',
+            '-',
+            'Laba Bersih Periode Berjalan',
+            roundIdr(equity.currentPeriodNetIncome),
+          ],
+        },
+        {
+          kind: 'data',
+          values: [
+            'EKUITAS',
+            '302',
+            'Prive Pemilik (Kontra Ekuitas)',
+            -roundIdr(equity.drawings),
+          ],
+        },
+        {
+          kind: 'subtotal',
+          values: ['EKUITAS', '', 'Subtotal Ekuitas Akhir', roundIdr(equity.endingEquity)],
+        },
+        {
+          kind: 'total',
+          values: [
+            'LIABILITAS & EKUITAS',
+            '',
+            'TOTAL LIABILITAS + EKUITAS',
+            roundIdr(balanceSheet.totalLiabilitiesAndEquity),
+          ],
+        },
+        {
+          kind: 'audit',
+          values: [
+            'AUDIT / BALANCE',
+            '-',
+            balanceSheet.statusLabel || 'Status Neraca',
+            roundIdr(balanceSheet.difference),
+          ],
+        },
+      ],
+    });
   }
 
   return workbook;
@@ -704,16 +1048,29 @@ export async function downloadFinancialReportXlsx(
   balanceSheet = null,
   kostProfile = null
 ) {
-  const XLSX = await import('xlsx');
+  const ExcelModule = await import('exceljs');
+  const ExcelJS = ExcelModule.default || ExcelModule;
   const workbook = buildFinancialReportWorkbook(
-    XLSX,
+    ExcelJS,
     statementBundle,
     balanceSheet,
     kostProfile
   );
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  const url = URL.createObjectURL(blob);
   const safePeriod = String(statementBundle.periodFilter || 'ALL').replace(/[^a-zA-Z0-9_-]/g, '');
   const filename = `KELOLAKOSTT_Laporan_Keuangan_${safePeriod}_${getTodayYmd()}.xlsx`;
 
-  XLSX.writeFile(workbook, filename, { bookType: 'xlsx' });
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+
   return filename;
 }

@@ -15,7 +15,7 @@ export default defineConfig({
           if (id.includes('lucide-react')) return 'vendor-icons';
           if (id.includes('d3-') || id.includes('victory-vendor')) return 'vendor-d3';
           if (id.includes('recharts')) return 'vendor-recharts';
-          if (id.includes('xlsx')) return 'vendor-xlsx';
+          if (id.includes('exceljs')) return 'vendor-exceljs';
           return 'vendor-core';
         },
       },
