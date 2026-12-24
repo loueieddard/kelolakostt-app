@@ -33,9 +33,9 @@ import CheckoutReconciliationModal from '../components/CheckoutReconciliationMod
 import CheckoutHandoverPrintModal from '../components/CheckoutHandoverPrintModal';
 import PaymentReceiptModal from '../components/PaymentReceiptModal';
 import RoomEditorModal from '../components/RoomEditorModal';
+import WhatsAppReminderModal from '../components/WhatsAppReminderModal';
 import IconBadge from '../components/IconBadge';
 import {
-  buildWhatsAppReminderMessage,
   calculateFlexibleLateFee,
   DEFAULT_LATE_FEE_PER_DAY,
   getRecommendedWaLevel,
@@ -47,27 +47,6 @@ const OPERATIONS_TABS = [
   { id: 'billing', label: 'Tagihan & Denda', icon: CalendarClock },
   { id: 'transactions', label: 'Transaksi', icon: ArrowLeftRight },
   { id: 'history', label: 'Riwayat', icon: History },
-];
-
-const WA_TEMPLATE_LEVELS = [
-  {
-    level: 1,
-    shortLabel: 'Level 1: Pengingat Ramah',
-    subtitle: 'H-3 s/d Masa Tenggang (Sopan, tanpa tekanan denda)',
-    toneClass: 'text-emerald-forest',
-  },
-  {
-    level: 2,
-    shortLabel: 'Level 2: Teguran Jatuh Tempo',
-    subtitle: 'Telat > Masa Tenggang (Tegas, rincian denda berjalan)',
-    toneClass: 'text-amber-800',
-  },
-  {
-    level: 3,
-    shortLabel: 'Level 3: Peringatan Terakhir',
-    subtitle: 'Tunggakan Berat > 14 Hari (Denda maks & evaluasi sewa)',
-    toneClass: 'text-terracotta',
-  },
 ];
 
 function getPaymentBadge(billing) {
@@ -103,22 +82,6 @@ function getPaymentBadge(billing) {
     shortLabel: 'Lunas',
     className: 'border-emerald-border bg-emerald-soft text-emerald-forest',
   };
-}
-
-async function copyTextToClipboard(text) {
-  if (navigator.clipboard && window.isSecureContext) {
-    await navigator.clipboard.writeText(text);
-    return;
-  }
-  const textarea = document.createElement('textarea');
-  textarea.value = text;
-  textarea.style.position = 'fixed';
-  textarea.style.opacity = '0';
-  document.body.appendChild(textarea);
-  textarea.focus();
-  textarea.select();
-  document.execCommand('copy');
-  document.body.removeChild(textarea);
 }
 
 export default function OperationsPage({
@@ -178,15 +141,8 @@ export default function OperationsPage({
     });
   }, [lateFeePolicy]);
 
-  // Dropdown 3-Level WhatsApp Reminder state (`card-4`, `mobile-4`, `table-6`, atau null)
-  const [openWaDropdownKey, setOpenWaDropdownKey] = useState(null);
-
-  useEffect(() => {
-    if (!openWaDropdownKey) return undefined;
-    const closeMenu = () => setOpenWaDropdownKey(null);
-    document.addEventListener('click', closeMenu);
-    return () => document.removeEventListener('click', closeMenu);
-  }, [openWaDropdownKey]);
+  // Modal Pratinjau Pengingat WhatsApp 3 Tingkat (`{ roomId, initialLevel }` atau null)
+  const [waReminderTarget, setWaReminderTarget] = useState(null);
 
   // Payment Confirmation Modal State
   const [paymentModalRoomId, setPaymentModalRoomId] = useState(null);
@@ -242,6 +198,14 @@ export default function OperationsPage({
   const editingRoom = useMemo(
     () => rooms.find((r) => r.id === editingRoomId) || null,
     [rooms, editingRoomId]
+  );
+
+  const waReminderRoom = useMemo(
+    () =>
+      waReminderTarget
+        ? rooms.find((r) => r.id === waReminderTarget.roomId) || null
+        : null,
+    [rooms, waReminderTarget]
   );
 
   // Check-In Form State
@@ -388,20 +352,12 @@ export default function OperationsPage({
     });
   };
 
-  const onCopyTieredWhatsApp = async (room, level) => {
-    const message = buildWhatsAppReminderMessage(room, level, lateFeePolicy, kostProfile);
-    if (!message) return;
-    const levelInfo = WA_TEMPLATE_LEVELS.find((l) => l.level === level);
-    try {
-      await copyTextToClipboard(message);
-      setOpenWaDropdownKey(null);
-      showToast(
-        'success',
-        `Pesan tagihan WhatsApp (${levelInfo?.shortLabel || `Level ${level}`}) untuk ${room.roomNumber} berhasil disalin.`
-      );
-    } catch {
-      showToast('error', 'Gagal menyalin pesan WhatsApp ke clipboard browser.');
-    }
+  const openWaReminderModal = (room, level) => {
+    if (!room) return;
+    setWaReminderTarget({
+      roomId: room.id,
+      initialLevel: level ?? getRecommendedWaLevel(room.billing),
+    });
   };
 
   const onStartCheckInForRoom = (roomId) => {
@@ -627,8 +583,6 @@ export default function OperationsPage({
                     const isInGrace = Boolean(billing?.isInGracePeriod);
                     const isApproaching = billing?.paymentStatus === 'Mendekati Jatuh Tempo';
                     const isExpanded = expandedMobileRoomId === room.id;
-                    const mobileWaKey = `mobile-${room.id}`;
-                    const recommendedLevel = getRecommendedWaLevel(billing);
 
                     const statusDotClass = !occupied
                       ? 'border border-[#d3d3d3] bg-[#f4f2f0]'
@@ -812,50 +766,18 @@ export default function OperationsPage({
                                     >
                                       Catat Bayar
                                     </button>
-                                    <div
-                                      className="relative"
-                                      onClick={(e) => e.stopPropagation()}
+                                    <button
+                                      type="button"
+                                      onClick={() => openWaReminderModal(room)}
+                                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] border border-[#0c0a08] bg-[#ffffff] px-3 text-[12px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0]"
                                     >
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setOpenWaDropdownKey((prev) =>
-                                            prev === mobileWaKey ? null : mobileWaKey
-                                          )
-                                        }
-                                        className="inline-flex min-h-[44px] items-center gap-1 rounded-[6px] border border-[#0c0a08] bg-[#ffffff] px-3 text-[12px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0]"
-                                      >
-                                        WA <ChevronDown className="h-3 w-3" aria-hidden="true" />
-                                      </button>
-
-                                      {openWaDropdownKey === mobileWaKey && (
-                                        <div className="absolute right-0 top-full z-30 mt-1 w-60 rounded-[12px] border border-[#0c0a08] bg-[#ffffff] p-1.5 text-left">
-                                          <div className="border-b border-[#e5e7eb] px-2 py-1 text-[10px] uppercase text-[#6d6c6b]">
-                                            Pilih Level Pesan WA ({room.roomNumber})
-                                          </div>
-                                          {WA_TEMPLATE_LEVELS.map((item) => (
-                                            <button
-                                              key={item.level}
-                                              type="button"
-                                              onClick={() => onCopyTieredWhatsApp(room, item.level)}
-                                              className="mt-0.5 block min-h-[44px] w-full rounded-[6px] px-2.5 py-2 text-left transition-colors hover:bg-[#f4f2f0]"
-                                            >
-                                              <div className="flex items-center justify-between text-[12px] text-[#0c0a08]">
-                                                <span>{item.shortLabel}</span>
-                                                {recommendedLevel === item.level && (
-                                                  <span className="rounded-[6px] bg-[#e4f222] px-1.5 py-0.5 text-[10px] text-[#0c0a08]">
-                                                    Saran
-                                                  </span>
-                                                )}
-                                              </div>
-                                              <span className="block text-[11px] text-[#6d6c6b]">
-                                                {item.subtitle}
-                                              </span>
-                                            </button>
-                                          ))}
-                                        </div>
-                                      )}
-                                    </div>
+                                      <MessageSquareMore
+                                        strokeWidth={1.75}
+                                        className="h-3.5 w-3.5 text-[#0c0a08]"
+                                        aria-hidden="true"
+                                      />
+                                      <span>Kirim WA</span>
+                                    </button>
                                   </>
                                 )}
                                 <button
@@ -895,8 +817,6 @@ export default function OperationsPage({
                     const isApproaching = billing?.paymentStatus === 'Mendekati Jatuh Tempo';
                     const isSelectedVacant =
                       !occupied && String(selectedCheckInRoom?.id) === String(room.id);
-                    const cardWaKey = `card-${room.id}`;
-                    const recommendedLevel = getRecommendedWaLevel(billing);
 
                     const borderTone = !occupied
                       ? isSelectedVacant
@@ -1061,51 +981,19 @@ export default function OperationsPage({
                                     )}
                                   </button>
 
-                                  <div
-                                    className="relative"
-                                    onClick={(e) => e.stopPropagation()}
+                                  <button
+                                    type="button"
+                                    onClick={() => openWaReminderModal(room)}
+                                    title={`Buka pratinjau pengingat WhatsApp ${room.roomNumber}`}
+                                    className="inline-flex min-h-[34px] items-center gap-1 rounded-[6px] border border-[#0c0a08] bg-[#ffffff] px-2.5 text-[11px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0]"
                                   >
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setOpenWaDropdownKey((prev) =>
-                                          prev === cardWaKey ? null : cardWaKey
-                                        )
-                                      }
-                                      title="Pilih Template Pengingat WhatsApp (3 Level)"
-                                      className="inline-flex min-h-[34px] items-center gap-0.5 rounded-[6px] border border-[#0c0a08] bg-[#ffffff] px-2 text-[11px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0]"
-                                    >
-                                      WA <ChevronDown className="h-2.5 w-2.5" aria-hidden="true" />
-                                    </button>
-
-                                    {openWaDropdownKey === cardWaKey && (
-                                      <div className="absolute right-0 top-full z-30 mt-1 w-56 rounded-[12px] border border-[#0c0a08] bg-[#ffffff] p-1.5 text-left">
-                                        <div className="border-b border-[#e5e7eb] px-2 py-1 text-[10px] uppercase text-[#6d6c6b]">
-                                          Pilih Level Pesan WA ({room.roomNumber})
-                                        </div>
-                                        {WA_TEMPLATE_LEVELS.map((item) => (
-                                          <button
-                                            key={item.level}
-                                            type="button"
-                                            onClick={() => onCopyTieredWhatsApp(room, item.level)}
-                                            className="mt-0.5 block w-full rounded-[6px] px-2 py-1.5 text-left transition-colors hover:bg-[#f4f2f0]"
-                                          >
-                                            <div className={`flex items-center justify-between text-[11px] ${item.toneClass}`}>
-                                              <span>{item.shortLabel}</span>
-                                              {recommendedLevel === item.level && (
-                                                <span className="rounded-[6px] bg-[#e4f222] px-1 py-0.5 text-[9px] text-[#0c0a08]">
-                                                  Saran
-                                                </span>
-                                              )}
-                                            </div>
-                                            <span className="block text-[10px] text-[#6d6c6b]">
-                                              {item.subtitle}
-                                            </span>
-                                          </button>
-                                        ))}
-                                      </div>
-                                    )}
-                                  </div>
+                                    <MessageSquareMore
+                                      strokeWidth={1.75}
+                                      className="h-3 w-3 text-[#0c0a08]"
+                                      aria-hidden="true"
+                                    />
+                                    <span>Kirim WA</span>
+                                  </button>
                                 </>
                               )}
                               <button
@@ -1413,8 +1301,6 @@ export default function OperationsPage({
                         const isOverdue = Boolean(b.isOverdue);
                         const principalShow = room.monthlyRate;
                         const totalShow = principalShow + b.accruedLateFee;
-                        const rowWaKey = `table-${room.id}`;
-                        const recommendedLevel = getRecommendedWaLevel(b);
 
                         return (
                           <tr key={room.id} className="hover:bg-[#f4f2f0]/60">
@@ -1482,60 +1368,25 @@ export default function OperationsPage({
                                   </button>
                                 )}
 
-                                {/* Dropdown Pilihan Cepat 3 Tingkat Pesan WA */}
-                                <div
-                                  className="relative"
-                                  onClick={(e) => e.stopPropagation()}
+                                {/* Tombol Modal Pratinjau Pengingat WhatsApp 3 Tingkat */}
+                                <button
+                                  type="button"
+                                  onClick={() => openWaReminderModal(room)}
+                                  className="relative inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] border border-[#0c0a08] bg-[#ffffff] px-3 text-[12px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0] sm:min-h-[36px]"
                                 >
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setOpenWaDropdownKey((prev) =>
-                                        prev === rowWaKey ? null : rowWaKey
-                                      )
-                                    }
-                                    className="relative inline-flex min-h-[44px] items-center gap-1 rounded-[6px] border border-[#0c0a08] bg-[#ffffff] px-3 text-[12px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0] sm:min-h-[36px]"
-                                  >
-                                    <MessageSquareMore
-                                      strokeWidth={1.75}
-                                      className="h-3.5 w-3.5 text-[#0c0a08]"
+                                  <MessageSquareMore
+                                    strokeWidth={1.75}
+                                    className="h-3.5 w-3.5 text-[#0c0a08]"
+                                    aria-hidden="true"
+                                  />
+                                  <span>Kirim WA</span>
+                                  {isOverdue && (
+                                    <span
+                                      className="absolute -right-1 -top-1 inline-flex h-2 w-2 rounded-[2px] bg-[#0c0a08]"
                                       aria-hidden="true"
                                     />
-                                    Pengingat WA
-                                    <ChevronDown className="h-3 w-3" aria-hidden="true" />
-                                    {isOverdue && (
-                                      <span className="absolute -right-1 -top-1 inline-flex h-2 w-2 rounded-[2px] bg-[#0c0a08]" />
-                                    )}
-                                  </button>
-
-                                  {openWaDropdownKey === rowWaKey && (
-                                    <div className="absolute right-0 top-full z-30 mt-1 w-64 rounded-[12px] border border-[#0c0a08] bg-[#ffffff] p-1.5 text-left">
-                                      <div className="border-b border-[#e5e7eb] px-2 py-1 text-[10px] uppercase text-[#6d6c6b]">
-                                        3 Tingkat Pesan WA: {room.roomNumber}
-                                      </div>
-                                      {WA_TEMPLATE_LEVELS.map((item) => (
-                                        <button
-                                          key={item.level}
-                                          type="button"
-                                          onClick={() => onCopyTieredWhatsApp(room, item.level)}
-                                          className="mt-0.5 block w-full rounded-[6px] px-2.5 py-2 text-left transition-colors hover:bg-[#f4f2f0]"
-                                        >
-                                          <div className={`flex items-center justify-between text-xs ${item.toneClass}`}>
-                                            <span>{item.shortLabel}</span>
-                                            {recommendedLevel === item.level && (
-                                              <span className="rounded-[6px] bg-[#e4f222] px-1.5 py-0.5 text-[10px] text-[#0c0a08]">
-                                                Disarankan
-                                              </span>
-                                            )}
-                                          </div>
-                                          <span className="block text-[11px] text-[#6d6c6b]">
-                                            {item.subtitle}
-                                          </span>
-                                        </button>
-                                      ))}
-                                    </div>
                                   )}
-                                </div>
+                                </button>
 
                                 <button
                                   type="button"
@@ -2344,6 +2195,17 @@ export default function OperationsPage({
             onClose={() => setIsAddRoomModalOpen(false)}
             onAddSingle={addRoom}
             onAddBulk={addBulkRooms}
+          />
+        )}
+
+        {waReminderRoom && (
+          <WhatsAppReminderModal
+            room={waReminderRoom}
+            initialLevel={waReminderTarget?.initialLevel}
+            lateFeePolicy={lateFeePolicy}
+            kostProfile={kostProfile}
+            onClose={() => setWaReminderTarget(null)}
+            onNotify={showToast}
           />
         )}
 
