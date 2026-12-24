@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useKost } from '../context/KostContext';
 import IconBadge from '../components/IconBadge';
-import { downloadFinancialReportCsv } from '../utils/financialReports';
+import { downloadFinancialReportXlsx } from '../utils/financialReports';
 import { getTodayYmd } from '../engine/kostEngine';
 import { formatRp, formatNumber, formatDateId } from '../utils/formatters';
 
@@ -41,6 +41,7 @@ export default function AccountingPage() {
   const [activeSubTab, setActiveSubTab] = useState('bridge');
   const [periodFilter, setPeriodFilter] = useState('ALL');
   const [depreciationInput, setDepreciationInput] = useState(1000000);
+  const [isExportingXlsx, setIsExportingXlsx] = useState(false);
 
   const statementBundle = useMemo(
     () => generateFinancialStatements(periodFilter),
@@ -59,9 +60,21 @@ export default function AccountingPage() {
   const { incomeStatement, accrualToCashBridge, cashFlowStatement, reconciliation } =
     statementBundle;
 
-  const handleExportCsv = () => {
-    const filename = downloadFinancialReportCsv(statementBundle, balanceSheet, kostProfile);
-    showToast('success', `Laporan Excel (.csv) berhasil diunduh: ${filename}`);
+  const handleExportXlsx = async () => {
+    if (isExportingXlsx) return;
+    setIsExportingXlsx(true);
+    try {
+      const filename = await downloadFinancialReportXlsx(
+        statementBundle,
+        balanceSheet,
+        kostProfile
+      );
+      showToast('success', `Laporan Excel (.xlsx) berhasil diunduh: ${filename}`);
+    } catch {
+      showToast('error', 'Gagal mengekspor laporan Excel (.xlsx). Silakan coba lagi.');
+    } finally {
+      setIsExportingXlsx(false);
+    }
   };
 
   const handlePrintPdf = () => {
@@ -170,15 +183,20 @@ export default function AccountingPage() {
             </span>
           </div>
 
-          {/* Export Buttons: Excel (.csv) & Print / Save PDF */}
+          {/* Export Buttons: Excel (.xlsx) & Print / Save PDF */}
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={handleExportCsv}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] border border-[#0c0a08] bg-transparent px-3.5 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0]"
+              onClick={handleExportXlsx}
+              disabled={isExportingXlsx}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] border border-[#0c0a08] bg-transparent px-3.5 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0] disabled:opacity-55"
             >
-              <Download strokeWidth={1.75} className="h-3.5 w-3.5 text-[#0c0a08]" aria-hidden="true" />
-              Ekspor Excel (.csv)
+              {isExportingXlsx ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0c0a08]" aria-hidden="true" />
+              ) : (
+                <Download strokeWidth={1.75} className="h-3.5 w-3.5 text-[#0c0a08]" aria-hidden="true" />
+              )}
+              <span>{isExportingXlsx ? 'Menyiapkan .xlsx...' : 'Ekspor Excel (.xlsx)'}</span>
             </button>
 
             <button

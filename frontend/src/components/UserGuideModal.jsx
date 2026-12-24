@@ -561,7 +561,7 @@ export default function UserGuideModal({ onClose }) {
                   <li>
                     <strong>Backup Data &amp; Arsip Laporan:</strong> Karena data tersimpan di
                     peramban perangkat Anda, biasakan di akhir bulan mengklik{' '}
-                    <strong>"Ekspor Excel (.csv)"</strong> dan <strong>"Cetak / Simpan PDF"</strong>{' '}
+                    <strong>"Ekspor Excel (.xlsx)"</strong> dan <strong>"Cetak / Simpan PDF"</strong>{' '}
                     di menu <em>Pusat Akuntansi</em> sebagai arsip cadangan (<em>backup</em>) di
                     komputer atau Google Drive Anda.
                   </li>
