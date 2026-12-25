@@ -73,7 +73,7 @@ function getPaymentBadge(billing) {
     return {
       label: `Menunggak ${billing.daysOverdue} Hari${billing.isMaxCapped ? ' (Maks)' : ''}`,
       shortLabel: `Telat ${billing.daysOverdue} Hr`,
-      className: 'border-terracotta-border bg-terracotta-soft text-terracotta',
+      className: 'border-[#fecaca] bg-[#fef2f2] text-[#991b1b]',
     };
   }
   if (billing.paymentStatus === 'Mendekati Jatuh Tempo') {
@@ -126,12 +126,68 @@ export default function OperationsPage({
 
   // Active sub-tab state to keep mobile and desktop views compact
   const [activeSubTab, setActiveSubTab] = useState('rooms');
+  const [roomStatusFilter, setRoomStatusFilter] = useState('ALL');
   const [expandedMobileRoomId, setExpandedMobileRoomId] = useState(null);
 
   const availableRooms = useMemo(
     () => rooms.filter((r) => r.status === 'AVAILABLE'),
     [rooms]
   );
+
+  const roomFilterOptions = useMemo(
+    () => [
+      { id: 'ALL', label: 'Semua', count: rooms.length, dotClass: null },
+      {
+        id: 'PAID',
+        label: 'Lunas',
+        count: receivablesAging.summary.totalPaidCount,
+        dotClass: 'bg-[#0c0a08]',
+      },
+      {
+        id: 'APPROACHING',
+        label: 'H-3 Jatuh Tempo',
+        count: receivablesAging.summary.totalApproachingCount,
+        dotClass: 'bg-amber-500',
+      },
+      {
+        id: 'OVERDUE',
+        label: 'Menunggak',
+        count: receivablesAging.summary.totalOverdueCount,
+        dotClass: 'bg-[#dc2626]',
+      },
+      {
+        id: 'VACANT',
+        label: 'Kosong',
+        count: availableRooms.length,
+        dotClass: 'border border-[#8c8b89] bg-[#f4f2f0]',
+      },
+    ],
+    [rooms.length, receivablesAging.summary, availableRooms.length]
+  );
+
+  const filteredRooms = useMemo(() => {
+    if (roomStatusFilter === 'ALL') return rooms;
+    return rooms.filter((room) => {
+      const occupied = room.status === 'OCCUPIED';
+      const billing = room.billing;
+      if (roomStatusFilter === 'VACANT') return !occupied;
+      if (!occupied || !billing) return false;
+      if (roomStatusFilter === 'OVERDUE') {
+        return Boolean(
+          billing.isOverdue ||
+            billing.paymentStatus === 'Menunggak' ||
+            billing.paymentStatus === 'Menunggak (Masa Tenggang)'
+        );
+      }
+      if (roomStatusFilter === 'APPROACHING') {
+        return billing.paymentStatus === 'Mendekati Jatuh Tempo';
+      }
+      if (roomStatusFilter === 'PAID') {
+        return billing.paymentStatus === 'Lunas';
+      }
+      return true;
+    });
+  }, [rooms, roomStatusFilter]);
   const activeTenants = useMemo(
     () => tenants.filter((t) => t.status === 'ACTIVE'),
     [tenants]
@@ -503,9 +559,12 @@ export default function OperationsPage({
                   )}
                   {showOverdueDot && (
                     <span
-                      className="inline-flex h-2 w-2 shrink-0 rounded-[2px] bg-[#0c0a08]"
+                      className="inline-flex min-w-[20px] shrink-0 items-center justify-center rounded-[6px] bg-[#dc2626] px-1.5 py-0.5 text-[11px] leading-none text-[#ffffff] tabular-nums"
                       title={`${receivablesAging.summary.totalOverdueCount} kamar menunggak`}
-                    />
+                      aria-label={`${receivablesAging.summary.totalOverdueCount} kamar menunggak`}
+                    >
+                      {receivablesAging.summary.totalOverdueCount}
+                    </span>
                   )}
                 </button>
               );
@@ -551,24 +610,47 @@ export default function OperationsPage({
               </button>
             </div>
 
-            {/* Compact Status Legend */}
-            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] text-[#6d6c6b] tabular-nums">
-              <span className="inline-flex items-center gap-1.5">
-                <i className="h-2.5 w-2.5 rounded-[2px] bg-[#0c0a08]" /> Lunas (
-                {receivablesAging.summary.totalPaidCount})
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <i className="h-2.5 w-2.5 rounded-[2px] bg-amber-500" /> H-3 Jatuh Tempo (
-                {receivablesAging.summary.totalApproachingCount})
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <i className="h-2.5 w-2.5 rounded-[2px] bg-rose-600" /> Menunggak (
-                {receivablesAging.summary.totalOverdueCount})
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <i className="h-2.5 w-2.5 rounded-[2px] border border-[#d3d3d3] bg-[#f4f2f0]" /> Kosong (
-                {availableRooms.length})
-              </span>
+            {/* Interactive Status Filter Legend */}
+            <div
+              role="group"
+              aria-label="Filter status kamar"
+              className="mt-4 flex flex-wrap gap-2 text-[12px] tabular-nums"
+            >
+              {roomFilterOptions.map((opt) => {
+                const isActive = roomStatusFilter === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => setRoomStatusFilter(opt.id)}
+                    className={`inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-[6px] border px-3 py-1.5 transition-colors sm:min-h-[36px] ${
+                      isActive
+                        ? 'border-[#0c0a08] bg-[#1a1919] text-[#ffffff]'
+                        : 'border-[#e5e7eb] bg-[#f4f2f0] text-[#0c0a08] hover:border-[#0c0a08] hover:bg-[#ffffff]'
+                    }`}
+                  >
+                    {opt.dotClass && (
+                      <span
+                        className={`h-2.5 w-2.5 shrink-0 rounded-[2px] ${
+                          isActive && opt.id === 'PAID' ? 'bg-[#e4f222]' : opt.dotClass
+                        }`}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>{opt.label}</span>
+                    <span
+                      className={`rounded-[6px] px-1.5 py-0.5 text-[11px] leading-none ${
+                        isActive
+                          ? 'bg-[#ffffff]/15 text-[#ffffff]'
+                          : 'bg-[#ffffff] text-[#6d6c6b]'
+                      }`}
+                    >
+                      {opt.count}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
             {rooms.length === 0 ? (
@@ -595,11 +677,30 @@ export default function OperationsPage({
                   <span>Tambah Kamar Pertama Anda</span>
                 </button>
               </div>
+            ) : filteredRooms.length === 0 ? (
+              <div className="mt-5 flex flex-col items-start justify-between gap-3 rounded-[12px] border border-[#e5e7eb] bg-[#f4f2f0] p-5 sm:flex-row sm:items-center">
+                <div className="text-left">
+                  <p className="text-[14px] text-[#0c0a08]">
+                    Tidak ada kamar pada kategori{' '}
+                    {roomFilterOptions.find((f) => f.id === roomStatusFilter)?.label || 'ini'}.
+                  </p>
+                  <p className="mt-0.5 text-[12px] text-[#6d6c6b]">
+                    Pilih filter lain atau tampilkan semua unit kamar.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRoomStatusFilter('ALL')}
+                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-[6px] border border-[#0c0a08] bg-[#ffffff] px-4 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0]"
+                >
+                  Tampilkan Semua Kamar
+                </button>
+              </div>
             ) : (
               <>
                 {/* MOBILE COMPACT VIEW (< 640px): Nomor Kamar, Status, Tarif, Edit/Hapus + Expandable Details */}
-                <div className="mt-4 space-y-2 sm:hidden">
-                  {rooms.map((room) => {
+                <div className="mt-4 space-y-2.5 sm:hidden">
+                  {filteredRooms.map((room) => {
                     const occupied = room.status === 'OCCUPIED';
                     const vampire = room.unitEconomics?.isVampireRoomWarning;
                     const billing = room.billing;
@@ -612,7 +713,7 @@ export default function OperationsPage({
                     const statusDotClass = !occupied
                       ? 'border border-[#d3d3d3] bg-[#f4f2f0]'
                       : isOverdue && !isInGrace
-                      ? 'bg-rose-600'
+                      ? 'bg-[#dc2626]'
                       : isOverdue && isInGrace
                       ? 'bg-amber-600'
                       : isApproaching
@@ -632,8 +733,14 @@ export default function OperationsPage({
                         key={room.id}
                         className={`rounded-[12px] border p-3 transition-colors ${
                           isOverdue && !isInGrace
-                            ? 'border-[#0c0a08] bg-[#ffffff]'
-                            : 'border-[#e5e7eb] bg-[#ffffff]'
+                            ? 'border-[#fecaca] border-t-4 border-t-[#dc2626] bg-[#fef2f2]/35'
+                            : isOverdue && isInGrace
+                            ? 'border-amber-400 border-t-4 border-t-amber-600 bg-amber-50/35'
+                            : isApproaching
+                            ? 'border-amber-300 border-t-4 border-t-amber-500 bg-amber-50/30'
+                            : !occupied
+                            ? 'border-[#e5e7eb] border-t-4 border-t-[#d3d3d3] bg-[#ffffff]'
+                            : 'border-[#e5e7eb] border-t-4 border-t-[#0c0a08] bg-[#ffffff]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -653,7 +760,7 @@ export default function OperationsPage({
                             />
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="text-[14px] text-[#0c0a08] tabular-nums">
+                                <span className="shrink-0 whitespace-nowrap text-[14px] text-[#0c0a08] tabular-nums">
                                   {room.roomNumber}
                                 </span>
                                 <span
@@ -719,7 +826,7 @@ export default function OperationsPage({
                               <span>Tipe: {room.type}</span>
                               {occupied && billing && (
                                 <span className="text-[#0c0a08] tabular-nums">
-                                  Jatuh tempo: {billing.dueDate}
+                                  Jatuh tempo: {formatDateId(billing.dueDate)}
                                 </span>
                               )}
                             </div>
@@ -757,24 +864,24 @@ export default function OperationsPage({
                                 </div>
                               )}
                               <div className="flex justify-between text-[#6d6c6b]">
-                                <span>Maint 502:</span>
+                                <span>Perawatan:</span>
                                 <span className="text-[#0c0a08]">
                                   {formatRp(room.totalMaintenanceCost)}
                                 </span>
                               </div>
                               {occupied && (
                                 <div className="flex justify-between text-[#6d6c6b]">
-                                  <span>Deposit 201:</span>
+                                  <span>Deposit:</span>
                                   <span className="text-[#0c0a08]">
                                     {formatRp(room.depositAmount)}
                                   </span>
                                 </div>
                               )}
                               {vampire && (
-                                <div className="flex items-center gap-1.5 text-[11px] text-[#0c0a08]">
+                                <div className="flex items-center gap-1.5 text-[11px] text-[#991b1b]">
                                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                                   <span>
-                                    Maint {room.unitEconomics.maintenanceRatioPercent}% dari tarif
+                                    Perawatan {room.unitEconomics.maintenanceRatioPercent}% dari tarif
                                   </span>
                                 </div>
                               )}
@@ -830,9 +937,9 @@ export default function OperationsPage({
                   })}
                 </div>
 
-                {/* TABLET & DESKTOP GRID (>= 640px): 2 -> 3 -> 4 -> 5 Columns */}
-                <div className="mt-4 hidden gap-3 sm:grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                  {rooms.map((room) => {
+                {/* TABLET & DESKTOP GRID (>= 640px): Max 3 Spacious Columns */}
+                <div className="mt-4 hidden grid-cols-1 gap-4 sm:grid md:grid-cols-2 lg:grid-cols-3">
+                  {filteredRooms.map((room) => {
                     const occupied = room.status === 'OCCUPIED';
                     const vampire = room.unitEconomics?.isVampireRoomWarning;
                     const billing = room.billing;
@@ -848,7 +955,7 @@ export default function OperationsPage({
                         ? 'border-[#0c0a08] border-t-4 border-t-[#0c0a08] bg-[#f4f2f0]/60'
                         : 'border-[#e5e7eb] border-t-4 border-t-[#d3d3d3] bg-[#f4f2f0]/50 hover:border-[#0c0a08]'
                       : isOverdue && !isInGrace
-                      ? 'border-terracotta-border border-t-4 border-t-terracotta bg-terracotta-soft/40'
+                      ? 'border-[#fecaca] border-t-4 border-t-[#dc2626] bg-[#fef2f2]/40'
                       : isOverdue && isInGrace
                       ? 'border-amber-400 border-t-4 border-t-amber-600 bg-amber-50/45'
                       : isApproaching
@@ -858,25 +965,27 @@ export default function OperationsPage({
                     return (
                       <div
                         key={room.id}
-                        className={`flex flex-col justify-between rounded-[12px] border p-3.5 transition-colors ${borderTone}`}
+                        className={`flex flex-col justify-between rounded-[12px] border p-4 transition-colors ${borderTone}`}
                       >
                         <div>
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="text-[14px] text-[#0c0a08] tabular-nums">
-                              {room.roomNumber}
-                            </span>
-                            <div className="flex items-center gap-1">
-                              <span className="max-w-[82px] truncate rounded-[6px] border border-[#e5e7eb] bg-[#ffffff] px-1.5 py-0.5 text-[10px] text-[#6d6c6b]">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                              <span className="shrink-0 whitespace-nowrap text-[16px] leading-[1.3] text-[#0c0a08] tabular-nums">
+                                {room.roomNumber}
+                              </span>
+                              <span className="rounded-[6px] border border-[#e5e7eb] bg-[#ffffff] px-2 py-0.5 text-[11px] leading-[1.3] text-[#6d6c6b]">
                                 {room.type}
                               </span>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => setEditingRoomId(room.id)}
                                 title={`Edit Tipe & Harga ${room.roomNumber}`}
                                 aria-label={`Edit Tipe & Harga ${room.roomNumber}`}
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] border border-[#d3d3d3] bg-[#ffffff] text-[#6d6c6b] transition-colors hover:border-[#0c0a08] hover:text-[#0c0a08]"
+                                className="inline-flex h-9 w-9 items-center justify-center rounded-[6px] border border-[#8c8b89] bg-[#ffffff] text-[#0c0a08] transition-colors hover:border-[#0c0a08] hover:bg-[#f4f2f0]"
                               >
-                                <Pencil className="h-3 w-3" aria-hidden="true" />
+                                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>
                               <button
                                 type="button"
@@ -887,62 +996,64 @@ export default function OperationsPage({
                                     : `Hapus kamar ${room.roomNumber}`
                                 }
                                 aria-label={`Hapus kamar ${room.roomNumber}`}
-                                className={`inline-flex h-7 w-7 items-center justify-center rounded-[6px] border transition-colors ${
+                                className={`inline-flex h-9 w-9 items-center justify-center rounded-[6px] border transition-colors ${
                                   occupied
                                     ? 'border-[#e5e7eb] bg-[#f4f2f0]/70 text-[#6d6c6b] hover:border-[#0c0a08] hover:text-[#0c0a08]'
-                                    : 'border-[#d3d3d3] bg-[#ffffff] text-[#6d6c6b] hover:border-[#0c0a08] hover:text-[#0c0a08]'
+                                    : 'border-[#8c8b89] bg-[#ffffff] text-[#0c0a08] hover:border-[#0c0a08] hover:bg-[#f4f2f0]'
                                 }`}
                               >
-                                <Trash2 className="h-3 w-3" aria-hidden="true" />
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>
                             </div>
                           </div>
 
-                          <p className="mt-1.5 truncate text-[13px] text-[#0c0a08]">
+                          <p className="mt-2 truncate text-[14px] text-[#0c0a08]">
                             {room.activeTenant ? room.activeTenant.name : 'Tersedia (Kosong)'}
                           </p>
 
                           {Array.isArray(room.facilities) && room.facilities.length > 0 && (
-                            <div className="mt-1.5 flex flex-wrap gap-1">
-                              {room.facilities.slice(0, 3).map((fac) => (
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {room.facilities.slice(0, 4).map((fac) => (
                                 <span
                                   key={fac}
-                                  className="rounded-[6px] bg-[#f4f2f0] px-1.5 py-0.5 text-[10px] text-[#6d6c6b]"
+                                  className="rounded-[6px] bg-[#f4f2f0] px-2 py-0.5 text-[11px] text-[#6d6c6b]"
                                 >
                                   {fac}
                                 </span>
                               ))}
-                              {room.facilities.length > 3 && (
-                                <span className="rounded-[6px] bg-[#f4f2f0] px-1.5 py-0.5 text-[10px] text-[#6d6c6b]">
-                                  +{room.facilities.length - 3}
+                              {room.facilities.length > 4 && (
+                                <span className="rounded-[6px] bg-[#f4f2f0] px-2 py-0.5 text-[11px] text-[#6d6c6b]">
+                                  +{room.facilities.length - 4}
                                 </span>
                               )}
                             </div>
                           )}
 
-                          {occupied && badge && (
-                            <span
-                              className={`mt-1.5 inline-block rounded-[6px] border px-1.5 py-0.5 text-[10px] ${badge.className}`}
-                            >
-                              {badge.label}
-                            </span>
-                          )}
+                          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                            {occupied && badge && (
+                              <span
+                                className={`inline-block rounded-[6px] border px-2 py-0.5 text-[11px] ${badge.className}`}
+                              >
+                                {badge.label}
+                              </span>
+                            )}
+                            {room.activeTenant?.prepaidMonthsRemaining > 0 && (
+                              <span className="inline-block rounded-[6px] bg-[#f4f2f0] px-2 py-0.5 text-[11px] text-[#0c0a08]">
+                                Sewa Muka: {room.activeTenant.prepaidMonthsRemaining} bln
+                              </span>
+                            )}
+                          </div>
 
                           {occupied && billing && (
-                            <p className="mt-1 text-[11px] text-[#6d6c6b] tabular-nums">
-                              Jatuh tempo: <span className="text-[#0c0a08]">{billing.dueDate}</span>
+                            <p className="mt-1.5 text-[12px] text-[#6d6c6b] tabular-nums">
+                              Jatuh tempo:{' '}
+                              <span className="text-[#0c0a08]">{formatDateId(billing.dueDate)}</span>
                             </p>
-                          )}
-
-                          {room.activeTenant?.prepaidMonthsRemaining > 0 && (
-                            <span className="mt-1 inline-block rounded-[6px] bg-[#f4f2f0] px-1.5 py-0.5 text-[10px] text-[#0c0a08]">
-                              Sewa Muka: {room.activeTenant.prepaidMonthsRemaining} bln
-                            </span>
                           )}
                         </div>
 
-                        <div className="mt-3 space-y-1 border-t border-[#e5e7eb] pt-2 text-[11px] tabular-nums">
-                          <div className="flex justify-between">
+                        <div className="mt-3.5 space-y-1.5 border-t border-[#e5e7eb] pt-3 text-[12px] tabular-nums">
+                          <div className="flex justify-between gap-2">
                             <span className="text-[#6d6c6b]">Tarif Std:</span>
                             <span className="text-[#0c0a08]">
                               {formatRp(room.baseRent ?? room.monthlyRate)}
@@ -952,14 +1063,14 @@ export default function OperationsPage({
                           {occupied &&
                             room.contractMonthlyRate &&
                             room.contractMonthlyRate !== (room.baseRent ?? room.monthlyRate) && (
-                              <div className="flex justify-between text-[10px] text-amber-800">
+                              <div className="flex justify-between gap-2 text-[11px] text-amber-800">
                                 <span>Kontrak Aktif:</span>
                                 <span>{formatRp(room.contractMonthlyRate)}</span>
                               </div>
                             )}
 
                           {isOverdue && billing && (
-                            <div className="flex justify-between text-[#0c0a08]">
+                            <div className="flex justify-between gap-2 text-[#991b1b]">
                               <span>Est. Denda:</span>
                               <span>
                                 {billing.isInGracePeriod
@@ -969,62 +1080,61 @@ export default function OperationsPage({
                             </div>
                           )}
 
-                          <div className="flex justify-between">
-                            <span className="text-[#6d6c6b]">Maint 502:</span>
-                            <span className={vampire ? 'text-[#0c0a08]' : 'text-[#6d6c6b]'}>
+                          <div className="flex justify-between gap-2">
+                            <span className="text-[#6d6c6b]">Perawatan:</span>
+                            <span className={vampire ? 'text-[#991b1b]' : 'text-[#6d6c6b]'}>
                               {formatRp(room.totalMaintenanceCost)}
                             </span>
                           </div>
 
                           {occupied && (
-                            <div className="flex justify-between">
-                              <span className="text-[#6d6c6b]">Deposit 201:</span>
+                            <div className="flex justify-between gap-2">
+                              <span className="text-[#6d6c6b]">Deposit:</span>
                               <span className="text-[#0c0a08]">{formatRp(room.depositAmount)}</span>
                             </div>
                           )}
 
                           {vampire && (
-                            <div className="flex items-center gap-1 text-[10px] text-[#0c0a08]">
-                              <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
-                              Maint {room.unitEconomics.maintenanceRatioPercent}% tarif
+                            <div className="flex items-center gap-1.5 text-[11px] text-[#991b1b]">
+                              <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              <span>
+                                Perawatan {room.unitEconomics.maintenanceRatioPercent}% dari tarif
+                              </span>
                             </div>
                           )}
 
                           {/* Quick Actions on Occupied Rooms */}
                           {occupied && (
-                            <div className="mt-2 flex flex-wrap gap-1.5 pt-1">
+                            <div className="mt-3 space-y-2 pt-1">
                               {(isOverdue || isApproaching) && (
-                                <>
+                                <div className="grid grid-cols-2 gap-2">
                                   <button
                                     type="button"
                                     onClick={() => openPaymentModal(room)}
-                                    className="relative min-h-[34px] flex-1 rounded-[6px] bg-[#e4f222] px-2 py-1 text-[11px] text-[#0c0a08] transition-colors hover:bg-[#d6e41c]"
+                                    className="inline-flex min-h-[40px] items-center justify-center whitespace-nowrap rounded-[6px] bg-[#e4f222] px-3 text-[12px] text-[#0c0a08] transition-colors hover:bg-[#d6e41c]"
                                   >
                                     Catat Bayar
-                                    {isOverdue && (
-                                      <span className="absolute -right-1 -top-1 inline-flex h-2 w-2 rounded-[2px] bg-[#0c0a08]" />
-                                    )}
                                   </button>
 
                                   <button
                                     type="button"
                                     onClick={() => openWaReminderModal(room)}
                                     title={`Buka pratinjau pengingat WhatsApp ${room.roomNumber}`}
-                                    className="inline-flex min-h-[34px] items-center gap-1 rounded-[6px] border border-[#0c0a08] bg-[#ffffff] px-2.5 text-[11px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0]"
+                                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] border border-[#0c0a08] bg-[#ffffff] px-3 text-[12px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0]"
                                   >
                                     <MessageSquareMore
                                       strokeWidth={1.75}
-                                      className="h-3 w-3 text-[#0c0a08]"
+                                      className="h-3.5 w-3.5 text-[#0c0a08]"
                                       aria-hidden="true"
                                     />
                                     <span>Kirim WA</span>
                                   </button>
-                                </>
+                                </div>
                               )}
                               <button
                                 type="button"
                                 onClick={() => setCheckoutModalRoomId(room.id)}
-                                className="min-h-[34px] w-full rounded-[6px] border border-[#0c0a08] bg-[#ffffff] px-2 py-1 text-[11px] text-[#0c0a08] transition-colors hover:bg-[#1a1919] hover:text-[#ffffff]"
+                                className="inline-flex min-h-[40px] w-full items-center justify-center rounded-[6px] border border-[#0c0a08] bg-[#ffffff] px-3 text-[12px] text-[#0c0a08] transition-colors hover:bg-[#1a1919] hover:text-[#ffffff]"
                               >
                                 Checkout
                               </button>
@@ -1032,22 +1142,22 @@ export default function OperationsPage({
                           )}
 
                           {!occupied && (
-                            <div className="mt-2 flex gap-1.5 pt-1">
+                            <div className="mt-3 grid grid-cols-2 gap-2 pt-1">
                               <button
                                 type="button"
                                 onClick={() => onStartCheckInForRoom(room.id)}
-                                className="inline-flex min-h-[34px] flex-1 items-center justify-center gap-1 rounded-[6px] bg-[#e4f222] px-2 text-[11px] text-[#0c0a08] transition-colors hover:bg-[#d6e41c]"
+                                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] bg-[#e4f222] px-3 text-[12px] text-[#0c0a08] transition-colors hover:bg-[#d6e41c]"
                               >
-                                <UserPlus className="h-3 w-3" aria-hidden="true" />
-                                Check-In
+                                <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Check-In</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setEditingRoomId(room.id)}
-                                className="inline-flex min-h-[34px] items-center justify-center gap-1 rounded-[6px] border border-[#d3d3d3] bg-[#ffffff] px-2 text-[11px] text-[#0c0a08] transition-colors hover:border-[#0c0a08]"
+                                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] border border-[#8c8b89] bg-[#ffffff] px-3 text-[12px] text-[#0c0a08] transition-colors hover:border-[#0c0a08] hover:bg-[#f4f2f0]"
                               >
-                                <Pencil className="h-3 w-3" aria-hidden="true" />
-                                Edit
+                                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Edit</span>
                               </button>
                             </div>
                           )}

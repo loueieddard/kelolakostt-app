@@ -18,10 +18,17 @@ export function formatNumber(value) {
 
 export function formatDateId(dateInput) {
   if (!dateInput) return '-';
-  const date = new Date(dateInput);
+  let date;
+  const str = String(dateInput).trim();
+  const ymdMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (ymdMatch) {
+    date = new Date(Number(ymdMatch[1]), Number(ymdMatch[2]) - 1, Number(ymdMatch[3]));
+  } else {
+    date = new Date(dateInput);
+  }
   if (Number.isNaN(date.getTime())) return '-';
   return new Intl.DateTimeFormat('id-ID', {
-    day: '2-digit',
+    day: 'numeric',
     month: 'short',
     year: 'numeric',
   }).format(date);

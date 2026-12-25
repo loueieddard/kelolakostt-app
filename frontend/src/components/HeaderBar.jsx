@@ -313,9 +313,12 @@ export default function HeaderBar({ activeTab, onSelectTab, onBackToHome, onOpen
                   <span>{item.label}</span>
                   {showOverdueDot && (
                     <span
-                      className="ml-0.5 inline-flex h-2 w-2 rounded-[2px] bg-[#0c0a08]"
+                      className="ml-0.5 inline-flex min-w-[20px] items-center justify-center rounded-[6px] bg-[#dc2626] px-1.5 py-0.5 text-[11px] leading-none text-[#ffffff] tabular-nums"
                       title={`${overdueRoomsCount} kamar menunggak`}
-                    />
+                      aria-label={`${overdueRoomsCount} kamar menunggak`}
+                    >
+                      {overdueRoomsCount}
+                    </span>
                   )}
                 </button>
               );
@@ -351,7 +354,12 @@ export default function HeaderBar({ activeTab, onSelectTab, onBackToHome, onOpen
                     aria-hidden="true"
                   />
                   {showOverdueDot && (
-                    <span className="absolute -right-1 -top-1 h-2 w-2 rounded-[2px] bg-[#0c0a08]" />
+                    <span
+                      className="absolute -right-2.5 -top-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-[6px] bg-[#dc2626] px-1 text-[10px] leading-none text-[#ffffff] tabular-nums"
+                      aria-label={`${overdueRoomsCount} kamar menunggak`}
+                    >
+                      {overdueRoomsCount}
+                    </span>
                   )}
                 </span>
                 <span className="truncate">{item.shortLabel}</span>
