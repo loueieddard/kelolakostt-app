@@ -1,17 +1,27 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { X, MessageSquareMore, Printer, CheckCircle2, Building2 } from 'lucide-react';
+import {
+  Building2,
+  CheckCircle2,
+  MessageSquareMore,
+  Printer,
+  QrCode,
+  X,
+} from 'lucide-react';
 import {
   DEFAULT_KOST_PROFILE,
   numberToTerbilangId,
 } from '../engine/kostEngine';
 import { useKost } from '../context/KostContext';
 import { formatRp } from '../utils/formatters';
+import { hasQrisImage, resolveReceiptPaymentInfo } from '../utils/paymentUtils';
+import QrisModal from './QrisModal';
 import ReceiptWhatsAppModal from './ReceiptWhatsAppModal';
 
 export default function PaymentReceiptModal({ receipt, onClose, onShowToast }) {
   const { kostProfile, tenants } = useKost();
   const profile = kostProfile || DEFAULT_KOST_PROFILE;
   const [isWaModalOpen, setIsWaModalOpen] = useState(false);
+  const [isQrisModalOpen, setIsQrisModalOpen] = useState(false);
 
   const resolvedTenantPhone = useMemo(() => {
     if (!receipt) return '';
@@ -22,20 +32,23 @@ export default function PaymentReceiptModal({ receipt, onClose, onShowToast }) {
 
   useEffect(() => {
     setIsWaModalOpen(false);
+    setIsQrisModalOpen(false);
   }, [receipt?.id]);
 
   useEffect(() => {
-    if (isWaModalOpen) return undefined;
+    if (isWaModalOpen || isQrisModalOpen) return undefined;
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose, isWaModalOpen]);
+  }, [onClose, isWaModalOpen, isQrisModalOpen]);
 
   if (!receipt) return null;
 
   const terbilangText = numberToTerbilangId(receipt.totalPaid);
+  const paymentInfo = resolveReceiptPaymentInfo(receipt, profile);
+  const qrisAvailable = hasQrisImage(profile);
 
   const handlePrintReceipt = () => {
     window.print();
@@ -49,27 +62,27 @@ export default function PaymentReceiptModal({ receipt, onClose, onShowToast }) {
       aria-modal="true"
       aria-labelledby="receiptModalTitle"
       onClick={(e) => {
-        if (e.target === e.currentTarget && !isWaModalOpen) onClose();
+        if (e.target === e.currentTarget && !isWaModalOpen && !isQrisModalOpen) onClose();
       }}
     >
-      <div className="w-full max-w-xl overflow-hidden rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] print:max-w-none print:rounded-none print:border-2 print:border-[#0c0a08]">
+      <div className="flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] print:max-h-none print:max-w-none print:overflow-visible print:rounded-none print:border-2 print:border-[#0c0a08]">
         {/* Top Modal Bar (Hidden on Print) */}
-        <div className="flex items-center justify-between border-b border-hairline bg-alabaster px-5 py-3 print:hidden">
-          <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-emerald-forest">
+        <div className="flex items-center justify-between border-b border-[#e5e7eb] bg-[#f4f2f0] px-5 py-3 print:hidden">
+          <span className="ramp-caption text-[#0c0a08]">
             KUITANSI PEMBAYARAN DIGITAL RESMI
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="rounded border border-hairline-strong bg-white p-1.5 text-ink-secondary hover:text-ink"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-[6px] border border-[#8c8b89] bg-[#ffffff] text-[#0c0a08] transition-colors hover:border-[#0c0a08] hover:bg-[#f4f2f0]"
             aria-label="Tutup modal kuitansi"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Printable Official Receipt Sheet */}
-        <article className="relative p-6 sm:p-7 print:p-8">
+        <article className="relative flex-1 overflow-y-auto p-6 sm:p-7 print:overflow-visible print:p-8">
           {/* Kop Identitas Kos */}
           <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-ink pb-4">
             <div className="flex items-start gap-3">
@@ -121,14 +134,19 @@ export default function PaymentReceiptModal({ receipt, onClose, onShowToast }) {
 
             <div>
               <span className="block font-mono text-[10px] uppercase text-ink-muted">
-                Unit Kamar &amp; Metode Bayar
+                Unit Kamar &amp; Metode Pembayaran
               </span>
               <strong className="mt-0.5 block font-mono text-sm font-bold text-ink">
                 Kamar {receipt.roomNumber} ({receipt.roomType || 'STANDAR'})
               </strong>
-              <span className="font-mono text-[11px] text-ink-secondary">
-                Metode: {receipt.paymentMethod || 'Transfer / Tunai'}
+              <span className="block font-mono text-[11px] text-ink">
+                Metode Bayar: {paymentInfo.methodLabel}
               </span>
+              {paymentInfo.bankDetail && (
+                <span className="mt-0.5 block font-mono text-[11px] text-ink-secondary tabular-nums">
+                  Tujuan: {paymentInfo.bankDetail}
+                </span>
+              )}
             </div>
 
             <div className="border-t border-hairline pt-2 sm:col-span-2">
@@ -220,6 +238,17 @@ export default function PaymentReceiptModal({ receipt, onClose, onShowToast }) {
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
+            {qrisAvailable && (
+              <button
+                type="button"
+                onClick={() => setIsQrisModalOpen(true)}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] border border-[#0c0a08] bg-[#ffffff] px-3.5 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0]"
+              >
+                <QrCode className="h-3.5 w-3.5 text-[#0c0a08]" aria-hidden="true" />
+                <span>QRIS</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setIsWaModalOpen(true)}
@@ -248,6 +277,14 @@ export default function PaymentReceiptModal({ receipt, onClose, onShowToast }) {
         tenantPhone={resolvedTenantPhone}
         kostProfile={profile}
         onClose={() => setIsWaModalOpen(false)}
+        onNotify={onShowToast}
+      />
+    )}
+
+    {isQrisModalOpen && (
+      <QrisModal
+        kostProfile={profile}
+        onClose={() => setIsQrisModalOpen(false)}
         onNotify={onShowToast}
       />
     )}

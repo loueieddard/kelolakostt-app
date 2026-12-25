@@ -1,14 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Check, Copy, RotateCcw, X } from 'lucide-react';
+import { AlertTriangle, Check, Copy, QrCode, RotateCcw, X } from 'lucide-react';
 import {
   buildWhatsAppReminderMessage,
   getRecommendedWaLevel,
 } from '../engine/kostEngine';
+import { hasQrisImage } from '../utils/paymentUtils';
 import {
   buildWhatsAppDirectUrl,
   copyTextToClipboard,
   validateWhatsAppNumber,
 } from '../utils/whatsapp';
+import QrisModal from './QrisModal';
 
 export const WA_REMINDER_LEVELS = [
   {
@@ -63,9 +65,11 @@ export default function WhatsAppReminderModal({
   const [isCopying, setIsCopying] = useState(false);
   const [copiedRecently, setCopiedRecently] = useState(false);
   const [actionNotice, setActionNotice] = useState('');
+  const [isQrisModalOpen, setIsQrisModalOpen] = useState(false);
 
   const dialogRef = useRef(null);
   const copyTimerRef = useRef(null);
+  const qrisAvailable = hasQrisImage(kostProfile);
 
   useEffect(() => {
     setSelectedLevel(resolvedInitialLevel);
@@ -78,6 +82,8 @@ export default function WhatsAppReminderModal({
   }, [room, resolvedInitialLevel, lateFeePolicy, kostProfile]);
 
   useEffect(() => {
+    if (isQrisModalOpen) return undefined;
+
     const previouslyFocused = document.activeElement;
     const focusables = getFocusableElements(dialogRef.current);
     if (focusables.length > 0) {
@@ -117,7 +123,7 @@ export default function WhatsAppReminderModal({
         previouslyFocused.focus();
       }
     };
-  }, [onClose]);
+  }, [onClose, isQrisModalOpen]);
 
   if (!room || !room.activeTenant) return null;
 
@@ -201,16 +207,17 @@ export default function WhatsAppReminderModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0c0a08]/55 p-3 sm:p-4 print:hidden"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="waReminderModalTitle"
-      aria-describedby="waReminderModalDesc"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
+    <>
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-[#0c0a08]/55 p-3 sm:p-4 print:hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="waReminderModalTitle"
+        aria-describedby="waReminderModalDesc"
+        onClick={(e) => {
+          if (e.target === e.currentTarget && !isQrisModalOpen) onClose();
+        }}
+      >
       <div
         ref={dialogRef}
         className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-[16px] border border-[#e5e7eb] bg-[#ffffff]"
@@ -389,43 +396,69 @@ export default function WhatsAppReminderModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="flex flex-col-reverse gap-2.5 border-t border-[#e5e7eb] bg-[#f4f2f0] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-end sm:px-5">
-          <button
-            type="button"
-            onClick={handleCopyMessage}
-            disabled={!hasMessage || isCopying}
-            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[6px] border border-[#0c0a08] bg-[#ffffff] px-4 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0] active:bg-[#e5e7eb] disabled:opacity-45 sm:w-auto"
-          >
-            {copiedRecently ? (
-              <>
-                <Check className="h-4 w-4" aria-hidden="true" />
-                <span>Pesan Tersalin</span>
-              </>
-            ) : (
-              <>
-                <Copy className="h-4 w-4" aria-hidden="true" />
-                <span>Salin Pesan</span>
-              </>
-            )}
-          </button>
+        <div
+          className={`flex flex-col-reverse gap-2.5 border-t border-[#e5e7eb] bg-[#f4f2f0] px-4 py-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:px-5 ${
+            qrisAvailable ? 'sm:justify-between' : 'sm:justify-end'
+          }`}
+        >
+          {qrisAvailable && (
+            <button
+              type="button"
+              onClick={() => setIsQrisModalOpen(true)}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[6px] border border-[#0c0a08] bg-[#ffffff] px-3.5 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0] active:bg-[#e5e7eb] sm:w-auto"
+            >
+              <QrCode className="h-4 w-4" aria-hidden="true" />
+              <span>Lihat / Unduh QRIS</span>
+            </button>
+          )}
 
-          <button
-            type="button"
-            onClick={handleOpenWhatsApp}
-            disabled={!canOpenWhatsApp}
-            title={
-              !phoneStatus.isValid
-                ? phoneStatus.reason
-                : !hasMessage
-                ? 'Isi pesan terlebih dahulu'
-                : `Buka WhatsApp untuk +${phoneStatus.normalized}`
-            }
-            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-[6px] bg-[#e4f222] px-4 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#d6e41c] active:bg-[#c8d616] disabled:opacity-45 sm:w-auto"
-          >
-            <span>Buka &amp; Kirim di WhatsApp →</span>
-          </button>
+          <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:items-center">
+            <button
+              type="button"
+              onClick={handleCopyMessage}
+              disabled={!hasMessage || isCopying}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[6px] border border-[#0c0a08] bg-[#ffffff] px-4 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0] active:bg-[#e5e7eb] disabled:opacity-45 sm:w-auto"
+            >
+              {copiedRecently ? (
+                <>
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                  <span>Pesan Tersalin</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-4 w-4" aria-hidden="true" />
+                  <span>Salin Pesan</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleOpenWhatsApp}
+              disabled={!canOpenWhatsApp}
+              title={
+                !phoneStatus.isValid
+                  ? phoneStatus.reason
+                  : !hasMessage
+                  ? 'Isi pesan terlebih dahulu'
+                  : `Buka WhatsApp untuk +${phoneStatus.normalized}`
+              }
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-[6px] bg-[#e4f222] px-4 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#d6e41c] active:bg-[#c8d616] disabled:opacity-45 sm:w-auto"
+            >
+              <span>Buka &amp; Kirim di WhatsApp</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
+
+      {isQrisModalOpen && (
+        <QrisModal
+          kostProfile={kostProfile}
+          onClose={() => setIsQrisModalOpen(false)}
+          onNotify={onNotify}
+        />
+      )}
+    </>
   );
 }

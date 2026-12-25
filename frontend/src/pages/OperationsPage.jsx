@@ -19,6 +19,7 @@ import {
   MessageSquareMore,
   Pencil,
   Printer,
+  QrCode,
   ExternalLink,
   Tag,
   Plus,
@@ -32,6 +33,7 @@ import AddRoomModal from '../components/AddRoomModal';
 import CheckoutReconciliationModal from '../components/CheckoutReconciliationModal';
 import CheckoutHandoverPrintModal from '../components/CheckoutHandoverPrintModal';
 import PaymentReceiptModal from '../components/PaymentReceiptModal';
+import QrisModal from '../components/QrisModal';
 import ReceiptWhatsAppModal from '../components/ReceiptWhatsAppModal';
 import RoomEditorModal from '../components/RoomEditorModal';
 import WhatsAppReminderModal from '../components/WhatsAppReminderModal';
@@ -42,6 +44,14 @@ import {
   getRecommendedWaLevel,
 } from '../engine/kostEngine';
 import { formatRp, formatDateId } from '../utils/formatters';
+import {
+  formatBankTransferSummary,
+  getDefaultPaymentMethod,
+  hasBankPaymentInfo,
+  hasQrisImage,
+  PAYMENT_METHOD_OPTIONS,
+  resolveReceiptPaymentInfo,
+} from '../utils/paymentUtils';
 
 const OPERATIONS_TABS = [
   { id: 'rooms', label: 'Kamar', icon: Building2 },
@@ -149,10 +159,11 @@ export default function OperationsPage({
   const [paymentModalRoomId, setPaymentModalRoomId] = useState(null);
   const [includeLateFee, setIncludeLateFee] = useState(true);
   const [customLateFeePerDay, setCustomLateFeePerDay] = useState(lateFeePolicy.dailyFeeAmount);
-  const [paymentMethod, setPaymentMethod] = useState('Transfer Bank');
+  const [paymentMethod, setPaymentMethod] = useState(() => getDefaultPaymentMethod(kostProfile));
+  const [isPaymentQrisOpen, setIsPaymentQrisOpen] = useState(false);
 
   useEffect(() => {
-    if (!paymentModalRoomId) return undefined;
+    if (!paymentModalRoomId || isPaymentQrisOpen) return undefined;
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         setPaymentModalRoomId(null);
@@ -160,7 +171,7 @@ export default function OperationsPage({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [paymentModalRoomId]);
+  }, [paymentModalRoomId, isPaymentQrisOpen]);
 
   // Official Digital Payment Receipt Modal State + Direct WA Receipt Modal State
   const [activeReceiptId, setActiveReceiptId] = useState(null);
@@ -332,11 +343,13 @@ export default function OperationsPage({
     setPaymentModalRoomId(room.id);
     setIncludeLateFee(true);
     setCustomLateFeePerDay(lateFeePolicy.dailyFeeAmount);
-    setPaymentMethod('Transfer Bank');
+    setPaymentMethod(getDefaultPaymentMethod(kostProfile));
+    setIsPaymentQrisOpen(false);
   };
 
   const closePaymentModal = () => {
     setPaymentModalRoomId(null);
+    setIsPaymentQrisOpen(false);
   };
 
   const onConfirmRentPayment = () => {
@@ -1842,10 +1855,15 @@ export default function OperationsPage({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#e5e7eb]">
-                      {paymentReceipts.map((rcp) => (
+                      {paymentReceipts.map((rcp) => {
+                        const receiptPayment = resolveReceiptPaymentInfo(rcp, kostProfile);
+                        return (
                         <tr key={rcp.id} className="hover:bg-[#f4f2f0]/60">
                           <td className="px-3 py-2.5 text-[#0c0a08] tabular-nums">
-                            {rcp.receiptNumber}
+                            <div>{rcp.receiptNumber}</div>
+                            <div className="text-[11px] text-[#6d6c6b]">
+                              {receiptPayment.methodLabel}
+                            </div>
                           </td>
                           <td className="px-3 py-2.5 text-[#6d6c6b] tabular-nums">
                             {rcp.paymentDate}
@@ -1892,7 +1910,8 @@ export default function OperationsPage({
                             </div>
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -2239,7 +2258,7 @@ export default function OperationsPage({
             aria-modal="true"
             aria-labelledby="paymentModalTitle"
             onClick={(e) => {
-              if (e.target === e.currentTarget) closePaymentModal();
+              if (e.target === e.currentTarget && !isPaymentQrisOpen) closePaymentModal();
             }}
           >
             <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-[16px] border border-[#0c0a08] bg-[#ffffff]">
@@ -2289,21 +2308,62 @@ export default function OperationsPage({
                 </div>
 
                 {/* Metode Pembayaran */}
-                <div className="flex flex-col gap-2 text-xs sm:flex-row sm:items-center sm:justify-between">
-                  <label htmlFor="paymentMethodSelect" className="text-[#6d6c6b]">
-                    Metode Pembayaran:
-                  </label>
-                  <select
-                    id="paymentMethodSelect"
-                    value={paymentMethod}
-                    onChange={(e) => setPaymentMethod(e.target.value)}
-                    className="min-h-[44px] rounded-[10px] border border-[#d3d3d3] bg-[#ffffff] px-3 py-1.5 text-[13px] text-[#0c0a08] focus:border-[#0c0a08] focus:outline-none"
-                  >
-                    <option value="Transfer Bank">Transfer Bank</option>
-                    <option value="QRIS / E-Wallet">QRIS / E-Wallet</option>
-                    <option value="Tunai">Tunai</option>
-                    <option value="Transfer / Tunai">Transfer / Tunai</option>
-                  </select>
+                <div className="space-y-2 text-xs">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <label htmlFor="paymentMethodSelect" className="text-[#6d6c6b]">
+                      Metode Pembayaran:
+                    </label>
+                    <select
+                      id="paymentMethodSelect"
+                      value={paymentMethod}
+                      onChange={(e) => setPaymentMethod(e.target.value)}
+                      className="min-h-[44px] rounded-[10px] border border-[#8c8b89] bg-[#ffffff] px-3 py-1.5 text-[13px] text-[#0c0a08] focus:border-[#0c0a08]"
+                    >
+                      {PAYMENT_METHOD_OPTIONS.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {paymentMethod === 'Transfer Bank' && (
+                    <div className="rounded-[10px] border border-[#e5e7eb] bg-[#f4f2f0] px-3 py-2 text-[12px] text-[#6d6c6b]">
+                      {hasBankPaymentInfo(kostProfile) ? (
+                        <span className="tabular-nums">
+                          Rekening tujuan:{' '}
+                          <span className="text-[#0c0a08]">
+                            {formatBankTransferSummary(kostProfile)}
+                          </span>
+                        </span>
+                      ) : (
+                        <span>
+                          Rekening bank belum diatur di Atur Profil Kos. Pembayaran tetap bisa
+                          dicatat.
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {paymentMethod === 'QRIS' && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#e5e7eb] bg-[#f4f2f0] px-3 py-2 text-[12px] text-[#6d6c6b]">
+                      <span>
+                        {hasQrisImage(kostProfile)
+                          ? 'QRIS kos tersedia untuk dipindai penghuni.'
+                          : 'Gambar QRIS belum diunggah di Atur Profil Kos. Pembayaran tetap bisa dicatat.'}
+                      </span>
+                      {hasQrisImage(kostProfile) && (
+                        <button
+                          type="button"
+                          onClick={() => setIsPaymentQrisOpen(true)}
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] border border-[#0c0a08] bg-[#ffffff] px-3 text-[12px] text-[#0c0a08] transition-colors hover:bg-[#f4f2f0]"
+                        >
+                          <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Lihat QRIS</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* Rincian Pokok & Opsi Denda */}
@@ -2419,7 +2479,8 @@ export default function OperationsPage({
                 <button
                   type="button"
                   onClick={onConfirmRentPayment}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[6px] bg-[#e4f222] px-4 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#d6e41c]"
+                  disabled={activeAction === 'payment'}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[6px] bg-[#e4f222] px-4 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#d6e41c] disabled:opacity-50"
                 >
                   <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                   Konfirmasi Bayar &amp; Terbitkan Kuitansi
@@ -2446,6 +2507,15 @@ export default function OperationsPage({
           tenantPhone={waReceiptPhone}
           kostProfile={kostProfile}
           onClose={() => setWaReceiptId(null)}
+          onNotify={showToast}
+        />
+      )}
+
+      {/* Pop-up QRIS dari Modal Catat Bayar */}
+      {isPaymentQrisOpen && (
+        <QrisModal
+          kostProfile={kostProfile}
+          onClose={() => setIsPaymentQrisOpen(false)}
           onNotify={showToast}
         />
       )}

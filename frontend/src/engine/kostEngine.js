@@ -12,6 +12,14 @@
  * - Auto-migration for legacy localStorage snapshots
  */
 
+import {
+  buildPaymentMethodWhatsAppLines,
+  getDefaultPaymentMethod,
+  hasBankPaymentInfo,
+  isValidQrisDataUrl,
+  resolveReceiptPaymentInfo,
+} from '../utils/paymentUtils.js';
+
 export const STORAGE_KEY = 'kelolakostt_standalone_v1';
 const LEGACY_STORAGE_KEY = 'kostnara_standalone_v1';
 export const DEFAULT_LATE_FEE_PER_DAY = 15000;
@@ -26,15 +34,27 @@ export const DEFAULT_KOST_PROFILE = {
   ownerName: 'Pemilik Kos',
   kostAddress: 'Jl. Merdeka No. 10',
   kostPhone: '0812-3456-7890',
+  bankName: '',
+  bankAccountNumber: '',
+  bankAccountHolder: '',
+  qrisImage: '',
+  defaultPaymentNote: '',
 };
 
 export function normalizeKostProfile(profile) {
   const src = profile && typeof profile === 'object' ? profile : {};
+  const rawQris = typeof src.qrisImage === 'string' ? src.qrisImage.trim() : '';
+
   return {
     kostName: String(src.kostName || '').trim() || DEFAULT_KOST_PROFILE.kostName,
     ownerName: String(src.ownerName || '').trim() || DEFAULT_KOST_PROFILE.ownerName,
     kostAddress: String(src.kostAddress || '').trim() || DEFAULT_KOST_PROFILE.kostAddress,
     kostPhone: String(src.kostPhone || '').trim() || DEFAULT_KOST_PROFILE.kostPhone,
+    bankName: String(src.bankName || '').trim().slice(0, 60),
+    bankAccountNumber: String(src.bankAccountNumber || '').replace(/\D/g, '').slice(0, 50),
+    bankAccountHolder: String(src.bankAccountHolder || '').trim().slice(0, 100),
+    qrisImage: isValidQrisDataUrl(rawQris) ? rawQris : '',
+    defaultPaymentNote: String(src.defaultPaymentNote || '').trim().slice(0, 240),
   };
 }
 
@@ -700,7 +720,7 @@ export function applyRecordRentPayment(
   roomId,
   includeLateFee = true,
   customLateFeePerDay = null,
-  paymentMethod = 'Transfer / Tunai'
+  paymentMethod = null
 ) {
   const draft = cloneState(currentState);
   const todayYmd = getTodayYmd();
@@ -782,7 +802,18 @@ export function applyRecordRentPayment(
   if (!Array.isArray(draft.paymentReceipts)) {
     draft.paymentReceipts = [];
   }
-  const cleanMethod = String(paymentMethod || 'Transfer / Tunai').trim() || 'Transfer / Tunai';
+  const normalizedProfile = normalizeKostProfile(draft.kostProfile);
+  const fallbackMethod = getDefaultPaymentMethod(normalizedProfile);
+  const cleanMethod = String(paymentMethod || '').trim() || fallbackMethod;
+  const paymentBankDetails =
+    cleanMethod.toLowerCase().includes('transfer bank') && hasBankPaymentInfo(normalizedProfile)
+      ? {
+          bankName: normalizedProfile.bankName,
+          bankAccountNumber: normalizedProfile.bankAccountNumber,
+          bankAccountHolder: normalizedProfile.bankAccountHolder,
+        }
+      : null;
+
   const receipt = {
     id: nextId(draft.paymentReceipts),
     receiptNumber: generateReceiptNumber(todayYmd, draft.paymentReceipts),
@@ -799,6 +830,7 @@ export function applyRecordRentPayment(
     lateFeePaid: lateFeeCharged,
     totalPaid: totalCashReceived,
     paymentMethod: cleanMethod,
+    paymentBankDetails,
     journalId: postedJournal.id,
   };
   draft.paymentReceipts.unshift(receipt);
@@ -1108,7 +1140,11 @@ export function applyMarkCheckoutRefundTransferred(currentState, checkoutId) {
  */
 export function applyUpdateKostProfile(currentState, newProfile) {
   const draft = cloneState(currentState);
-  const normalized = normalizeKostProfile(newProfile);
+  const merged = {
+    ...(draft.kostProfile || {}),
+    ...(newProfile && typeof newProfile === 'object' ? newProfile : {}),
+  };
+  const normalized = normalizeKostProfile(merged);
   draft.kostProfile = normalized;
 
   return {
@@ -2795,7 +2831,8 @@ export function buildWhatsAppReminderMessage(
   const principal = roundIdr(room.contractMonthlyRate || room.monthlyRate);
   const lateFee = b.daysOverdue > 0 ? b.accruedLateFee : 0;
   const total = principal + lateFee;
-  const signature = `— ${profile.ownerName} (${profile.kostName} • WA ${profile.kostPhone})`;
+  const paymentLines = buildPaymentMethodWhatsAppLines(profile);
+  const signature = `${profile.ownerName} (${profile.kostName} | WA ${profile.kostPhone})`;
 
   if (resolvedLevel === 1) {
     const timingNote =
@@ -2808,16 +2845,17 @@ export function buildWhatsAppReminderMessage(
         : 'Berikut informasi jadwal pembayaran sewa kamar periode berjalan.';
 
     return [
-      `Halo Kak *${tenant.name}*, semoga sehat selalu 🙏`,
+      `Halo Kak *${tenant.name}*, semoga sehat selalu.`,
       '',
       `${timingNote}`,
       '',
-      `*Rincian Tagihan ${profile.kostName} — Kamar ${room.roomNumber} (${room.type}):*`,
+      `*Rincian Tagihan ${profile.kostName} (Kamar ${room.roomNumber} - ${room.type}):*`,
       `• Alamat: ${profile.kostAddress}`,
       `• Tanggal Jatuh Tempo: *${b.dueDate}*`,
       `• Sewa Pokok Bulanan: *${fmt(principal)}*`,
       `• Denda Keterlambatan: *Rp 0* (Masa Tenggang ${policy.gracePeriodDays} hari)`,
       `• *Total Pembayaran: ${fmt(principal)}*`,
+      ...paymentLines,
       '',
       'Mohon konfirmasi bukti transfer apabila sudah melakukan pembayaran agar kuitansi digital resmi segera kami terbitkan. Terima kasih atas kerja samanya.',
       signature,
@@ -2828,13 +2866,13 @@ export function buildWhatsAppReminderMessage(
   if (resolvedLevel === 2) {
     const feeDetail =
       lateFee > 0
-        ? `${b.chargeableDays} hari efektif × ${fmt(policy.dailyFeeAmount)}/hari${
+        ? `${b.chargeableDays} hari efektif x ${fmt(policy.dailyFeeAmount)}/hari${
             b.isMaxCapped ? ` (Batas Maks ${policy.maxFeePercentage}%)` : ''
           }`
         : `Tarif denda ${fmt(policy.dailyFeeAmount)}/hari setelah masa tenggang ${policy.gracePeriodDays} hari`;
 
     return [
-      `Yth. Kak *${tenant.name}* (Kamar *${room.roomNumber}* — ${profile.kostName}),`,
+      `Yth. Kak *${tenant.name}* (Kamar *${room.roomNumber}*, ${profile.kostName}),`,
       '',
       `Kami menginformasikan bahwa pembayaran sewa kamar Anda telah melewati jatuh tempo (*${b.dueDate}*) selama *${Math.max(
         1,
@@ -2845,6 +2883,7 @@ export function buildWhatsAppReminderMessage(
       `• Sewa Pokok Bulanan: ${fmt(principal)}`,
       `• Denda Keterlambatan (${feeDetail}): ${fmt(lateFee)}`,
       `• *Total Tagihan Harus Dilunasi: ${fmt(total)}*`,
+      ...paymentLines,
       '',
       'Mohon segera menyelesaikan pembayaran hari ini untuk menghentikan penambahan denda harian berikutnya. Terima kasih.',
       signature,
@@ -2855,7 +2894,7 @@ export function buildWhatsAppReminderMessage(
   // Level 3: Peringatan Terakhir (Tunggakan Berat / > 14 Hari)
   const maxCapNominal = Math.round((principal * policy.maxFeePercentage) / 100);
   return [
-    `*[PERINGATAN TERAKHIR — TUNGGAKAN SEWA ${profile.kostName.toUpperCase()} KAMAR ${room.roomNumber}]*`,
+    `*[PERINGATAN TERAKHIR: TUNGGAKAN SEWA ${profile.kostName.toUpperCase()} KAMAR ${room.roomNumber}]*`,
     `Kepada Yth. *${tenant.name}*,`,
     '',
     `Menindaklanjuti tagihan sewa kamar *${room.roomNumber} (${room.type})* di *${profile.kostName}* (${profile.kostAddress}) dengan jatuh tempo *${b.dueDate}* yang telah menunggak *${Math.max(
@@ -2870,8 +2909,9 @@ export function buildWhatsAppReminderMessage(
         : `(Batas maks ${policy.maxFeePercentage}% = ${fmt(maxCapNominal)})`
     }`,
     `• *TOTAL KEWAJIBAN TERTUNGGAK: ${fmt(total)}*`,
+    ...paymentLines,
     '',
-    'Apabila pelunasan belum diterima dalam *1×24 jam*, manajemen akan melakukan *evaluasi penghentian kelanjutan sewa kamar* serta memperhitungkan kewajiban tertunggak terhadap uang deposit kamar sesuai ketentuan kos.',
+    'Apabila pelunasan belum diterima dalam *1x24 jam*, manajemen akan melakukan *evaluasi penghentian kelanjutan sewa kamar* serta memperhitungkan kewajiban tertunggak terhadap uang deposit kamar sesuai ketentuan kos.',
     '',
     'Harap segera menghubungi pengelola dan mengirimkan bukti pelunasan.',
     signature,
@@ -2885,10 +2925,11 @@ export function buildWhatsAppReminderMessage(
 export function buildReceiptWhatsAppSummary(receipt, kostProfile = DEFAULT_KOST_PROFILE) {
   if (!receipt) return '';
   const profile = normalizeKostProfile(kostProfile);
+  const paymentInfo = resolveReceiptPaymentInfo(receipt, profile);
   const fmt = (val) => `Rp ${Math.round(Number(val || 0)).toLocaleString('id-ID')}`;
   const lines = [
-    `✅ *KUITANSI PEMBAYARAN RESMI — ${profile.kostName.toUpperCase()}*`,
-    `${profile.kostAddress} • WA ${profile.kostPhone}`,
+    `*KUITANSI PEMBAYARAN RESMI: ${profile.kostName.toUpperCase()}*`,
+    `${profile.kostAddress} | WA ${profile.kostPhone}`,
     `No. Kuitansi: *${receipt.receiptNumber}*`,
     `Tanggal Bayar: ${receipt.paymentDate}`,
     '',
@@ -2901,14 +2942,14 @@ export function buildReceiptWhatsAppSummary(receipt, kostProfile = DEFAULT_KOST_
   if (Number(receipt.lateFeePaid) > 0) {
     lines.push(`• Denda Keterlambatan: ${fmt(receipt.lateFeePaid)}`);
   }
-  lines.push(`• Metode Bayar: ${receipt.paymentMethod || 'Transfer / Tunai'}`);
+  lines.push(`• Metode Pembayaran: ${paymentInfo.displayText}`);
   lines.push(`• *TOTAL DIBAYAR: ${fmt(receipt.totalPaid)}*`);
   lines.push(`• Status: *LUNAS*`);
   lines.push('');
   lines.push(
-    `Terima kasih atas pembayaran tepat waktu dan kepercayaan Anda tinggal di ${profile.kostName} 🙏`
+    `Terima kasih atas pembayaran tepat waktu dan kepercayaan Anda tinggal di ${profile.kostName}.`
   );
-  lines.push(`— ${profile.ownerName} (Dikelola dengan KELOLAKOSTT)`);
+  lines.push(`${profile.ownerName} (Dikelola dengan KELOLAKOSTT)`);
   return lines.join('\n');
 }
 
@@ -2925,6 +2966,15 @@ export function migrateLegacyState(parsed) {
     migrated.kostProfile = { ...DEFAULT_KOST_PROFILE };
     didMigrate = true;
   } else {
+    if (
+      migrated.kostProfile.bankName === undefined ||
+      migrated.kostProfile.bankAccountNumber === undefined ||
+      migrated.kostProfile.bankAccountHolder === undefined ||
+      migrated.kostProfile.qrisImage === undefined ||
+      migrated.kostProfile.defaultPaymentNote === undefined
+    ) {
+      didMigrate = true;
+    }
     migrated.kostProfile = normalizeKostProfile(migrated.kostProfile);
   }
 
@@ -3147,10 +3197,20 @@ export function loadInitialState() {
   return seeded;
 }
 
-export function saveStateToStorage(state) {
+export function saveStateToStorage(state, { throwOnError = false } = {}) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // Ignore storage quota errors in restricted browsing modes
+  } catch (err) {
+    if (throwOnError) {
+      const isQuota =
+        err?.name === 'QuotaExceededError' ||
+        err?.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+        err?.code === 22;
+      throw new Error(
+        isQuota
+          ? 'Penyimpanan lokal browser penuh. Hapus gambar QRIS atau unggah gambar berukuran lebih kecil.'
+          : 'Gagal menyimpan data ke penyimpanan lokal browser.'
+      );
+    }
   }
 }

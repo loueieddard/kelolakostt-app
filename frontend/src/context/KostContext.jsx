@@ -64,7 +64,7 @@ export function KostProvider({ children }) {
 
   // Helper atomik: simpan ke React state & localStorage secara sinkron
   const commitState = useCallback((nextState) => {
-    saveStateToStorage(nextState);
+    saveStateToStorage(nextState, { throwOnError: true });
     setLedgerState(nextState);
   }, []);
 
@@ -368,7 +368,7 @@ export function KostProvider({ children }) {
       roomId,
       includeLateFee = true,
       customLateFeePerDay = null,
-      paymentMethod = 'Transfer / Tunai'
+      paymentMethod = null
     ) => {
       setActiveAction('payment');
       setError(null);
@@ -579,6 +579,7 @@ export function KostProvider({ children }) {
       toast,
       resetAllToZero,
       updateKostProfile,
+      updateProfile: updateKostProfile,
       addRoom,
       addBulkRooms,
       deleteRoom,
