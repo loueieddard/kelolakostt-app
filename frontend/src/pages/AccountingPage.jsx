@@ -16,9 +16,18 @@ import {
 } from 'lucide-react';
 import { useKost } from '../context/KostContext';
 import IconBadge from '../components/IconBadge';
+import MonthlyClosingConfirmModal from '../components/MonthlyClosingConfirmModal';
 import { downloadFinancialReportXlsx } from '../utils/financialReports';
-import { getTodayYmd } from '../engine/kostEngine';
+import { formatDateYmd, getTodayYmd } from '../engine/kostEngine';
 import { formatRp, formatNumber, formatDateId } from '../utils/formatters';
+
+function formatMonthYearId(ymd) {
+  const [y, m] = String(ymd || getTodayYmd()).split('-').map(Number);
+  if (!y || !m) return String(ymd || '');
+  return new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(
+    new Date(y, m - 1, 1)
+  );
+}
 
 const REPORT_TABS = [
   { id: 'journal', label: 'Jurnal & Buku Besar', icon: BookOpen },
@@ -31,6 +40,8 @@ const REPORT_TABS = [
 export default function AccountingPage() {
   const {
     reports,
+    rooms,
+    tenants,
     kostProfile,
     activeAction,
     handleMonthlyClosing,
@@ -41,12 +52,95 @@ export default function AccountingPage() {
   const [activeSubTab, setActiveSubTab] = useState('bridge');
   const [periodFilter, setPeriodFilter] = useState('ALL');
   const [depreciationInput, setDepreciationInput] = useState(1000000);
+  const [isDepreciationEmpty, setIsDepreciationEmpty] = useState(false);
+  const [isClosingConfirmOpen, setIsClosingConfirmOpen] = useState(false);
   const [isExportingXlsx, setIsExportingXlsx] = useState(false);
 
   const statementBundle = useMemo(
     () => generateFinancialStatements(periodFilter),
     [generateFinancialStatements, periodFilter]
   );
+
+  const closingStatus = useMemo(() => {
+    const todayYmd = getTodayYmd();
+    const currentYm = todayYmd.slice(0, 7);
+    const currentPeriodLabel = formatMonthYearId(todayYmd);
+
+    const journals = Array.isArray(reports?.generalJournal) ? reports.generalJournal : [];
+    const closingJournals = journals
+      .filter((j) => j.referenceType === 'CLOSING')
+      .sort((a, b) => {
+        const dateDiff = new Date(b.date).getTime() - new Date(a.date).getTime();
+        return dateDiff !== 0 ? dateDiff : (Number(b.id) || 0) - (Number(a.id) || 0);
+      });
+
+    const latestClosing = closingJournals[0] || null;
+    const latestClosingYmd = latestClosing ? formatDateYmd(latestClosing.date) : null;
+    const latestClosingYm = latestClosingYmd ? latestClosingYmd.slice(0, 7) : null;
+    const hasClosedCurrentMonth = closingJournals.some(
+      (j) => formatDateYmd(j.date).slice(0, 7) === currentYm
+    );
+
+    return {
+      currentPeriodLabel,
+      latestClosing,
+      latestClosingDateLabel: latestClosing ? formatDateId(latestClosing.date) : null,
+      latestClosingMonthLabel: latestClosingYmd ? formatMonthYearId(latestClosingYmd) : null,
+      latestClosingYm,
+      hasClosedCurrentMonth,
+    };
+  }, [reports?.generalJournal]);
+
+  const closingPreview = useMemo(() => {
+    const activeTenants = Array.isArray(tenants) ? tenants : [];
+    const roomList = Array.isArray(rooms) ? rooms : [];
+    const availableDeferred = Math.max(
+      0,
+      Math.round(Number(reports?.accountBalances?.['202']?.balance || 0))
+    );
+
+    const prepaidTenants = activeTenants.filter(
+      (t) => t.status === 'ACTIVE' && Number(t.prepaidMonthsRemaining) > 0
+    );
+
+    let estimatedAmortization = 0;
+    const amortizableRoomNumbers = [];
+
+    for (const tenant of prepaidTenants) {
+      const room = roomList.find((r) => r.id === tenant.roomId);
+      const rate = Math.round(Number(tenant.contractMonthlyRate || room?.monthlyRate || 0));
+      if (rate > 0 && estimatedAmortization + rate <= availableDeferred) {
+        estimatedAmortization += rate;
+        if (room?.roomNumber) {
+          amortizableRoomNumbers.push(room.roomNumber);
+        }
+      }
+    }
+
+    return {
+      amortizableTenantCount: amortizableRoomNumbers.length,
+      amortizableRoomNumbers,
+      estimatedAmortization,
+    };
+  }, [tenants, rooms, reports?.accountBalances]);
+
+  const handleDepreciationChange = (e) => {
+    const digits = e.target.value.replace(/\D/g, '').slice(0, 12);
+    if (digits === '') {
+      setIsDepreciationEmpty(true);
+      setDepreciationInput(0);
+      return;
+    }
+    setIsDepreciationEmpty(false);
+    setDepreciationInput(Number(digits));
+  };
+
+  const handleConfirmMonthlyClosing = () => {
+    const res = handleMonthlyClosing(depreciationInput);
+    if (res?.ok) {
+      setIsClosingConfirmOpen(false);
+    }
+  };
 
   if (!reports || !statementBundle) {
     return (
@@ -87,32 +181,59 @@ export default function AccountingPage() {
           SCREEN INTERACTIVE WORKSPACE (Hidden when Printing PDF)
          ==================================================================== */}
       <div className="space-y-6 print:hidden">
-        {/* Top Action Bar: 1-Click Monthly Closing & Amortization */}
-        <section className="flex flex-wrap items-center justify-between gap-4 rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-6">
+        {/* Top Action Bar: Monthly Closing & Amortization */}
+        <section className="flex flex-col justify-between gap-4 rounded-[16px] border border-[#e5e7eb] bg-[#ffffff] p-5 sm:p-6 lg:flex-row lg:items-center">
           <div className="flex items-start gap-3.5 text-left">
             <IconBadge icon={Lock} tone="finance" size="md" />
-            <div>
-              <span className="ramp-caption text-[#6d6c6b]">
-                PROSES AKRUAL &amp; TUTUP BUKU BULANAN
-              </span>
-              <h2 className="mt-0.5 text-[20px] leading-[1.3] text-[#0c0a08]">
-                Eksekusi Amortisasi Sewa (202 → 401) &amp; Penyusutan Aset (504 → 104)
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="ramp-caption text-[#6d6c6b]">
+                  PROSES AKRUAL &amp; TUTUP BUKU BULANAN
+                </span>
+                <span
+                  className={`inline-flex items-center rounded-[6px] border px-2 py-0.5 text-[11px] tabular-nums ${
+                    closingStatus.hasClosedCurrentMonth
+                      ? 'border-[#0c0a08] bg-[#f4f2f0] text-[#0c0a08]'
+                      : 'border-[#e5e7eb] bg-[#f4f2f0] text-[#6d6c6b]'
+                  }`}
+                >
+                  {closingStatus.latestClosing
+                    ? closingStatus.hasClosedCurrentMonth
+                      ? `Terakhir ditutup: ${closingStatus.latestClosingDateLabel} (${closingStatus.currentPeriodLabel} sudah ditutup)`
+                      : `Terakhir ditutup: ${closingStatus.latestClosingDateLabel} (${closingStatus.latestClosingMonthLabel})`
+                    : 'Terakhir ditutup: belum pernah'}
+                </span>
+              </div>
+              <h2 className="mt-1 text-[20px] leading-[1.3] text-[#0c0a08]">
+                Tutup Buku Bulanan (Amortisasi &amp; Penyusutan)
               </h2>
-              <p className="mt-1 text-[13px] text-[#6d6c6b]">
-                Satu klik memindai seluruh penghuni dengan sisa sewa dibayar di muka dan mencatat beban penyusutan secara atomik.
+              <p className="mt-1 text-[13px] leading-[1.5] text-[#6d6c6b]">
+                Mencatat otomatis porsi sewa dibayar di muka menjadi pendapatan (202 → 401) dan beban
+                penyusutan aset bulan ini (504 → 104).
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex min-h-[44px] items-center gap-2 rounded-[10px] border border-[#d3d3d3] bg-[#f4f2f0] px-3">
-              <span className="text-[12px] text-[#6d6c6b]">Penyusutan/Bln:</span>
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center lg:shrink-0">
+            <div className="flex min-h-[44px] items-center gap-2 rounded-[10px] border border-[#8c8b89] bg-[#ffffff] px-3 focus-within:border-[#0c0a08] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#0c0a08]">
+              <label
+                htmlFor="monthlyDepreciationInput"
+                className="shrink-0 text-[12px] text-[#6d6c6b]"
+              >
+                Penyusutan/Bln:
+              </label>
+              <span className="text-[13px] text-[#6d6c6b]" aria-hidden="true">
+                Rp
+              </span>
               <input
-                type="number"
-                min={0}
-                step={1}
-                value={depreciationInput}
-                onChange={(e) => setDepreciationInput(Number(e.target.value) || 0)}
+                id="monthlyDepreciationInput"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="0"
+                value={isDepreciationEmpty ? '' : formatNumber(depreciationInput)}
+                onChange={handleDepreciationChange}
+                onBlur={() => setIsDepreciationEmpty(false)}
                 className="w-28 bg-transparent text-right text-[13px] text-[#0c0a08] tabular-nums focus:outline-none"
               />
             </div>
@@ -120,15 +241,15 @@ export default function AccountingPage() {
             <button
               type="button"
               disabled={activeAction === 'closing'}
-              onClick={() => handleMonthlyClosing(depreciationInput)}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-[6px] bg-[#e4f222] px-4 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#d6e41c] disabled:opacity-60"
+              onClick={() => setIsClosingConfirmOpen(true)}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[6px] bg-[#e4f222] px-4 text-[13px] text-[#0c0a08] transition-colors hover:bg-[#d6e41c] active:bg-[#c8d616] disabled:opacity-60 sm:w-auto"
             >
               {activeAction === 'closing' ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               ) : (
                 <Lock strokeWidth={1.75} className="h-4 w-4 text-[#0c0a08]" aria-hidden="true" />
               )}
-              Proses Tutup Buku &amp; Amortisasi Bulanan
+              <span>Proses Tutup Buku &amp; Amortisasi Bulanan</span>
             </button>
           </div>
         </section>
@@ -1107,6 +1228,21 @@ export default function AccountingPage() {
           <span>Total Aset {formatRp(balanceSheet.totalAssets)} = Liabilitas + Ekuitas</span>
         </footer>
       </article>
+
+      {isClosingConfirmOpen && (
+        <MonthlyClosingConfirmModal
+          periodLabel={closingStatus.currentPeriodLabel}
+          lastClosingDateLabel={closingStatus.latestClosingDateLabel}
+          hasClosedCurrentMonth={closingStatus.hasClosedCurrentMonth}
+          amortizableTenantCount={closingPreview.amortizableTenantCount}
+          amortizableRoomNumbers={closingPreview.amortizableRoomNumbers}
+          estimatedAmortization={closingPreview.estimatedAmortization}
+          depreciationAmount={depreciationInput}
+          isProcessing={activeAction === 'closing'}
+          onCancel={() => setIsClosingConfirmOpen(false)}
+          onConfirm={handleConfirmMonthlyClosing}
+        />
+      )}
     </div>
   );
 }
