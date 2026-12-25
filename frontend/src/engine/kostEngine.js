@@ -2544,9 +2544,19 @@ export function computeWhatIfSimulation(state, statements, params = {}) {
   const baselineRevenue = roundIdr(currentOccupiedRooms * averageMonthlyRate);
   const baselineOperatingProfit = roundIdr(baselineRevenue - baselineOperatingExpenses);
 
-  // 1. Elastisitas Tarif & Break-Even Occupancy
+  // 1. Elastisitas Tarif & Break-Even Occupancy (mendukung nominal Rupiah maupun persentase)
   const tariffInput = params.tariffElasticity || {};
-  const tariffChangePercent = clamp(Number(tariffInput.tariffChangePercent ?? 0), -20, 40);
+  const hasNominalChange =
+    tariffInput.tariffChangeAmount !== undefined && tariffInput.tariffChangeAmount !== null;
+  const tariffChangeAmount = hasNominalChange
+    ? clamp(roundIdr(tariffInput.tariffChangeAmount), -500000, 1000000)
+    : Math.round(
+        (averageMonthlyRate * clamp(Number(tariffInput.tariffChangePercent ?? 0), -20, 40)) / 100
+      );
+  const tariffChangePercent =
+    averageMonthlyRate > 0
+      ? round2((tariffChangeAmount / averageMonthlyRate) * 100)
+      : clamp(Number(tariffInput.tariffChangePercent ?? 0), -20, 40);
   const simulatedOccupiedRooms = clamp(
     Math.round(Number(tariffInput.simulatedOccupiedRooms ?? currentOccupiedRooms)),
     0,
@@ -2554,7 +2564,7 @@ export function computeWhatIfSimulation(state, statements, params = {}) {
   );
   const utilityIncreasePercent = clamp(Number(tariffInput.utilityIncreasePercent ?? 0), 0, 50);
 
-  const simulatedAverageRate = Math.round(averageMonthlyRate * (1 + tariffChangePercent / 100));
+  const simulatedAverageRate = Math.max(0, roundIdr(averageMonthlyRate + tariffChangeAmount));
   const simulatedUtilityCost = Math.round(baselineUtilityCost * (1 + utilityIncreasePercent / 100));
   const simulatedTotalOperatingCost = roundIdr(
     simulatedUtilityCost + baselineMaintenanceCost + baselineOperationalCost
@@ -2562,6 +2572,8 @@ export function computeWhatIfSimulation(state, statements, params = {}) {
 
   const simulatedMonthlyRevenue = roundIdr(simulatedAverageRate * simulatedOccupiedRooms);
   const simulatedOperatingProfit = roundIdr(simulatedMonthlyRevenue - simulatedTotalOperatingCost);
+  const profitDeltaVsBaseline = roundIdr(simulatedOperatingProfit - baselineOperatingProfit);
+  const revenueDeltaVsBaseline = roundIdr(simulatedMonthlyRevenue - baselineRevenue);
 
   const breakEvenRoomsExact =
     totalRooms > 0 && simulatedAverageRate > 0
@@ -2665,7 +2677,6 @@ export function computeWhatIfSimulation(state, statements, params = {}) {
   const monthlyRecurringNetCashflow = monthlyCrisisInflow - monthlyRecurringOutflow;
 
   let runningCash = baselineCash;
-  let lowestCashBalance = baselineCash;
   let firstNegativeMonth = null;
   const projections = [];
 
@@ -2676,7 +2687,6 @@ export function computeWhatIfSimulation(state, statements, params = {}) {
     const openingCash = runningCash;
     runningCash = openingCash + netCashflow;
 
-    if (runningCash < lowestCashBalance) lowestCashBalance = runningCash;
     if (runningCash < 0 && firstNegativeMonth === null) firstNegativeMonth = m;
 
     projections.push({
@@ -2690,6 +2700,95 @@ export function computeWhatIfSimulation(state, statements, params = {}) {
       endingCash: runningCash,
       isDeficitCash: runningCash < 0,
     });
+  }
+
+  // Hitung titik terendah kas murni dari deret proyeksi 6 bulan agar konsisten dengan grafik
+  let lowestCashBalance = baselineCash;
+  let lowestCashMonth = null;
+  if (projections.length > 0) {
+    lowestCashBalance = projections[0].endingCash;
+    lowestCashMonth = projections[0].month;
+    for (const p of projections) {
+      if (p.endingCash < lowestCashBalance) {
+        lowestCashBalance = p.endingCash;
+        lowestCashMonth = p.month;
+      }
+    }
+  }
+
+  const emergencyStatus =
+    lowestCashBalance < 0
+      ? 'KURANG'
+      : lowestCashBalance === 0 ||
+        (monthlyRecurringOutflow > 0 && lowestCashBalance < monthlyRecurringOutflow * 2)
+      ? 'PAS_PASAN'
+      : 'CUKUP';
+
+  const tariffStatus =
+    totalRooms === 0 || simulatedOccupiedRooms === 0
+      ? 'PERLU_PENGHUNI'
+      : simulatedOperatingProfit > 0
+      ? 'UNTUNG'
+      : simulatedOperatingProfit < 0
+      ? 'RUGI'
+      : 'IMPAS';
+
+  let tariffAdvisoryNote = '';
+  if (totalRooms === 0) {
+    tariffAdvisoryNote =
+      'Belum ada kamar terdaftar. Tambahkan kamar pertama di menu Operasional & Kamar untuk mulai menghitung rencana harga.';
+  } else if (simulatedOccupiedRooms === 0) {
+    tariffAdvisoryNote =
+      simulatedTotalOperatingCost > 0
+        ? `Dengan 0 kamar terisi, pemasukan Rp 0 sementara biaya tetap kos tetap berjalan (Rp ${simulatedTotalOperatingCost.toLocaleString(
+            'id-ID'
+          )}/bulan).`
+        : 'Dengan 0 kamar terisi, pemasukan Rp 0 sementara biaya tetap kos tetap berjalan.';
+  } else if (simulatedOperatingProfit < 0) {
+    tariffAdvisoryNote = `Dengan ${simulatedOccupiedRooms} kamar terisi, pemasukan belum menutup biaya bulanan (kurang Rp ${Math.abs(
+      simulatedOperatingProfit
+    ).toLocaleString('id-ID')}/bulan). Minimal butuh ${
+      breakEvenRoomsMin ?? 1
+    } kamar terisi agar biaya tertutupi.`;
+  } else if (profitDeltaVsBaseline > 0 && maxVacancyToleranceVsBaseline > 0) {
+    const emptyRange =
+      maxVacancyToleranceVsBaseline === 1 ? '1' : `1-${maxVacancyToleranceVsBaseline}`;
+    tariffAdvisoryNote = `Walaupun ${emptyRange} kamar kosong dari kondisi sekarang, pemasukan Anda tetap lebih besar Rp ${profitDeltaVsBaseline.toLocaleString(
+      'id-ID'
+    )}/bulan dibanding kondisi saat ini.`;
+  } else if (profitDeltaVsBaseline > 0) {
+    tariffAdvisoryNote = `Dengan ${simulatedOccupiedRooms} kamar terisi di tarif Rp ${simulatedAverageRate.toLocaleString(
+      'id-ID'
+    )}/bulan, sisa bersih Anda naik Rp ${profitDeltaVsBaseline.toLocaleString(
+      'id-ID'
+    )}/bulan dibanding kondisi saat ini.`;
+  } else if (profitDeltaVsBaseline < 0) {
+    tariffAdvisoryNote = `Sisa bersih Anda turun Rp ${Math.abs(profitDeltaVsBaseline).toLocaleString(
+      'id-ID'
+    )}/bulan dibanding kondisi saat ini, tetapi masih untung Rp ${simulatedOperatingProfit.toLocaleString(
+      'id-ID'
+    )}/bulan.`;
+  } else {
+    tariffAdvisoryNote = `Pemasukan dan sisa bersih sama seperti kondisi saat ini (Rp ${simulatedOperatingProfit.toLocaleString(
+      'id-ID'
+    )}/bulan).`;
+  }
+
+  let emergencyAdvisoryNote = '';
+  if (emergencyStatus === 'KURANG') {
+    emergencyAdvisoryNote = `Kas diperkirakan kurang mulai Bulan ke-${firstNegativeMonth}. Titik terendah dalam ${projectionMonths} bulan ada di Bulan ke-${lowestCashMonth} sebesar -Rp ${Math.abs(
+      lowestCashBalance
+    ).toLocaleString('id-ID')}. Siapkan tambahan dana darurat minimal Rp ${Math.abs(
+      lowestCashBalance
+    ).toLocaleString('id-ID')}.`;
+  } else if (emergencyStatus === 'PAS_PASAN') {
+    emergencyAdvisoryNote = `Uang kas masih bertahan positif, tetapi ruang aman tipis. Titik terendah dalam ${projectionMonths} bulan ada di Bulan ke-${lowestCashMonth} sebesar Rp ${lowestCashBalance.toLocaleString(
+      'id-ID'
+    )}.`;
+  } else {
+    emergencyAdvisoryNote = `Uang kas cukup untuk melewati ${projectionMonths} bulan masa sepi dan pengeluaran mendadak. Titik terendah saldo ada di Bulan ke-${lowestCashMonth} sebesar Rp ${lowestCashBalance.toLocaleString(
+      'id-ID'
+    )}.`;
   }
 
   const monthlyBurnRate =
@@ -2710,31 +2809,26 @@ export function computeWhatIfSimulation(state, statements, params = {}) {
     },
     scenarios: {
       tariffElasticity: {
-        inputs: { tariffChangePercent, simulatedOccupiedRooms, utilityIncreasePercent },
+        inputs: {
+          tariffChangeAmount,
+          tariffChangePercent,
+          simulatedOccupiedRooms,
+          utilityIncreasePercent,
+        },
         outputs: {
           simulatedAverageRate,
           simulatedMonthlyRevenue,
           simulatedTotalOperatingCost,
           simulatedOperatingProfit,
-          status:
-            simulatedOperatingProfit > 0
-              ? 'UNTUNG'
-              : simulatedOperatingProfit < 0
-              ? 'RUGI'
-              : 'IMPAS',
+          profitDeltaVsBaseline,
+          revenueDeltaVsBaseline,
+          status: tariffStatus,
           breakEvenRoomsExact,
           breakEvenRoomsMin,
           breakEvenOccupancyPercent,
           safetyMarginRoomsVsBep,
           maxVacancyToleranceVsBaseline,
-          advisoryNote:
-            totalRooms === 0
-              ? 'Belum ada unit kamar terdaftar. Tambahkan kamar pertama di menu Operasional & Kamar untuk menjalankan simulasi elastisitas tarif.'
-              : breakEvenRoomsMin !== null && simulatedOccupiedRooms < breakEvenRoomsMin
-              ? `PERINGATAN: Okupansi ${simulatedOccupiedRooms} kamar berada di bawah titik impas (${breakEvenRoomsMin} kamar). Defisit Rp ${Math.abs(
-                  simulatedOperatingProfit
-                ).toLocaleString('id-ID')}/bulan.`
-              : `AMAN: Kenaikan tarif ${tariffChangePercent}% dengan ${simulatedOccupiedRooms} kamar terisi masih memiliki bantalan ${safetyMarginRoomsVsBep} kamar di atas BEP dan toleransi penurunan ${maxVacancyToleranceVsBaseline} penghuni untuk mempertahankan laba baseline.`,
+          advisoryNote: tariffAdvisoryNote,
         },
         breakEvenCurve,
       },
@@ -2772,6 +2866,8 @@ export function computeWhatIfSimulation(state, statements, params = {}) {
           monthlyBurnRate,
           endingCashAfterPeriod: runningCash,
           lowestCashBalance,
+          lowestCashMonth,
+          emergencyStatus,
           hasCashShortfall: firstNegativeMonth !== null,
           firstNegativeMonth,
           cashRunwayMonths,
@@ -2779,14 +2875,7 @@ export function computeWhatIfSimulation(state, statements, params = {}) {
             monthlyBurnRate === 0
               ? 'AMAN (ARUS KAS OPERASIONAL POSITIF)'
               : `${cashRunwayMonths} Bulan`,
-          advisoryNote:
-            firstNegativeMonth !== null
-              ? `BAHAYA LIKUIDITAS: Kas diproyeksikan defisit mulai Bulan ke-${firstNegativeMonth}. Siapkan dana cadangan minimal Rp ${Math.abs(
-                  lowestCashBalance
-                ).toLocaleString('id-ID')}.`
-              : `TERKENDALI: Saldo kas tetap positif selama ${projectionMonths} bulan krisis (titik terendah Rp ${lowestCashBalance.toLocaleString(
-                  'id-ID'
-                )}).`,
+          advisoryNote: emergencyAdvisoryNote,
         },
         projections,
       },

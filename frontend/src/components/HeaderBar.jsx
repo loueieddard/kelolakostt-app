@@ -29,7 +29,7 @@ const NAV_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', shortLabel: 'Dashboard', icon: Activity },
   { id: 'operations', label: 'Operasional & Kamar', shortLabel: 'Kamar', icon: Building2 },
   { id: 'accounting', label: 'Pusat Akuntansi', shortLabel: 'Akuntansi', icon: BookOpenCheck },
-  { id: 'simulator', label: 'Lab Simulator', shortLabel: 'Simulator', icon: SlidersHorizontal },
+  { id: 'simulator', label: 'Kalkulator Rencana', shortLabel: 'Rencana', icon: SlidersHorizontal },
 ];
 
 const PROFILE_TABS = [
